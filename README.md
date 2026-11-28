@@ -48,7 +48,7 @@ Nothing is shared between users. Everyone uses their own accounts and keys.
 
 ### macOS
 
-1. Download or clone this repository and open a Terminal in the folder.
+1. Download this repository: on https://github.com/theoperatorlogs/operator-clipper click Code, then Download ZIP, and unzip it (or `git clone https://github.com/theoperatorlogs/operator-clipper.git`). Open a Terminal in the folder.
 2. Run `./install.sh`. It installs Python 3.13 and ffmpeg with Homebrew if they are missing, creates `.venv`, installs the Python packages, downloads the two MediaPipe models, creates `config.toml` from `config.example.toml`, and runs the setup check.
 3. Read the output of the setup check. It says exactly what is missing. You can run it again at any time with `.venv/bin/python -m clipper doctor`.
 4. Double-click `start.command`, or run `.venv/bin/python -m clipper start`. This starts the watcher and the review page together and opens http://127.0.0.1:8765 in your browser.
@@ -58,7 +58,7 @@ If macOS blocks `start.command` the first time, right-click it, choose Open, and
 
 ### Windows
 
-1. Download or clone this repository and open the folder.
+1. Download this repository: on https://github.com/theoperatorlogs/operator-clipper click Code, then Download ZIP, unzip it, and open the folder.
 2. Double-click `install.bat`. It runs `install.ps1`, which installs Python 3.13 and ffmpeg with winget if they are missing, creates `.venv`, installs the packages, downloads the two MediaPipe models, creates `config.toml`, and runs the setup check. If you prefer a terminal, run `powershell -ExecutionPolicy Bypass -File install.ps1`.
 3. Read the output of the setup check. You can run it again with `.venv\Scripts\python -m clipper doctor`.
 4. Double-click `start.bat`, or run `.venv\Scripts\python -m clipper start`. This starts the watcher and the review page together and opens http://127.0.0.1:8765 in your browser.

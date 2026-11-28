@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report security problems privately by email to security@theoperatorlogs.com. Do not open a public issue for a vulnerability.
+Please report security problems privately by email to reach@theoperatorlogs.com (subject: Security). Do not open a public issue for a vulnerability.
 
 Include what you found, how to reproduce it, and the version or commit. You should get a reply within a few days. We will fix confirmed problems as fast as we reasonably can and credit you if you want to be named.
 
