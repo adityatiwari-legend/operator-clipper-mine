@@ -459,6 +459,7 @@ def test_install_signal_handlers_skips_missing_sigterm(monkeypatch):
     import signal
     seen = []
     monkeypatch.delattr(signal, "SIGTERM", raising=False)
+    monkeypatch.delattr(signal, "SIGBREAK", raising=False)   # exists on real Windows
     monkeypatch.setattr(signal, "signal", lambda s, h: seen.append(s))
     assert pu.install_signal_handlers(lambda *a: None) == ["SIGINT"]
 

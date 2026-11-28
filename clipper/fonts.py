@@ -46,7 +46,7 @@ def _exists(p) -> bool:
 def _plat() -> str:
     if sys.platform == "darwin":
         return "mac"
-    if sys.platform.startswith("win") or os.name == "nt":
+    if sys.platform.startswith("win"):
         return "win"
     return "lin"
 
@@ -95,7 +95,7 @@ def resolve(role: str = "black", configured: str = "") -> str | None:
     if role not in BUNDLED:
         role = "black"
     for c in candidates(role, configured):
-        if os.path.isabs(c) and _exists(c):
+        if (os.path.isabs(c) or c.startswith(("/", "\\"))) and _exists(c):
             return c
     for c in candidates(role, configured):     # bare names: let Pillow search the system font folders
         if not os.path.isabs(c) and "/" not in c and "\\" not in c:

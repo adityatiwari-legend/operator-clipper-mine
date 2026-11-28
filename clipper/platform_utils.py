@@ -34,7 +34,7 @@ CREATE_NEW_PROCESS_GROUP = 0x00000200
 
 
 def is_windows() -> bool:
-    return sys.platform.startswith("win") or os.name == "nt"
+    return sys.platform.startswith("win")   # same answer as os.name == "nt" in practice, and one switch for tests
 
 
 def is_macos() -> bool:
