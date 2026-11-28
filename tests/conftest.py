@@ -25,6 +25,8 @@ def pytest_configure(config):
 def _isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("CLIPPER_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("CLIPPER_SECRETS", "file")
+    from clipper import trends as _trends
+    monkeypatch.setattr(_trends, "FEED_RETRY_PAUSE_S", 0.0)   # never sleep between feed retries in tests
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     secrets.configure(directory=tmp_path / "data" / "secrets")      # never a previous test's folder
     secrets.forget_all_known()

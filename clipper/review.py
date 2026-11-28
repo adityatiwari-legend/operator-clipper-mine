@@ -146,7 +146,7 @@ def _public(c: dict, now: float, held: str = "", rank: int | None = None) -> dic
         pass
     reason = c.get("reason") or ai.get("reason") or ""
     d = {k: c.get(k) for k in ("id", "channel", "stream_key", "display_name", "platform", "title", "description",
-                               "status", "score", "duration", "url", "error", "created_wall", "uploaded_wall")}
+                               "status", "score", "duration", "url", "error", "created_wall", "uploaded_wall", "game")}
     d["reason"] = reason
     d["held"] = held
     d["rank"] = rank
@@ -1342,7 +1342,7 @@ function card(c){
   can?`<details><summary>Description</summary><textarea class="d" aria-label="Description">${esc(c.description||"")}</textarea></details>`:"",
   c.reason?`<details><summary>AI reason</summary><div class="reason">${esc(c.reason)}</div></details>`:""].join("");
  return `<article class="card${c.banger?" banger":""}${c.sensitive?" sens":""}" data-sens="${esc(c.sensitive?(c.sensitive_reason||"flagged"):"")}" data-id="${esc(c.id)}"><div class="media">${player}</div><div class="body">
- <div class="top"><div class="meta"><span class="who">${c.star?"⭐ ":""}${hl(c.display_name||c.channel)}</span><span>${esc(c.platform||"")}</span>
+ <div class="top"><div class="meta"><span class="who">${c.star?"⭐ ":""}${hl(c.display_name||c.channel)}</span><span>${esc(c.platform||"")}</span>${c.game?`<span title="What the stream was playing">${esc(c.game)}</span>`:""}
  <span>${ago(c.age_s)}</span>${c.duration?`<span>${Math.round(c.duration)} s</span>`:""}${c.rank?`<span title="Queue position">#${c.rank}</span>`:""}</div>${scoreHtml(c)}</div>
  ${c.sensitive?`<div class="warnb">Check before posting: ${esc(c.sensitive_reason||"flagged")}</div>`:""}
  ${title}

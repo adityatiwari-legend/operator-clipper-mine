@@ -38,7 +38,7 @@ PLAYBOOK_MIGRATE_MAX = 200_000
 # wants to change. Every pack (also those with extends) is merged over this.
 BASE: dict = {
     "pack": {"id": "", "name": "", "description": "", "extends": "", "legacy_playbook": False},
-    "match": {"category_regex": "", "title_regex": ""},
+    "match": {"category_regex": "", "title_regex": "", "game_only": False},
     "clip": {"min_seconds": 8, "max_seconds": 90, "target": "8 to 30 seconds"},
     "layout": {"default": "stack"},
     "detect": {"chat": 1.0, "audio": 0.6, "discovery": 0.0, "transcript_scan": False},
@@ -326,14 +326,41 @@ def _depth(packs: dict[str, Pack], pid: str) -> int:
     return n
 
 
+def _fits_game(pack, game: str) -> bool:
+    """False only when the pack is marked game_only, the stream's category is known, and it is another game:
+    a GTA 6 pack never judges a World of Warcraft stream. Packs whose regex only helps auto-detection (irl,
+    events, podcast) are not game_only and keep their source setting."""
+    rx = pack.get("match", "category_regex", "")
+    if not (pack.get("match", "game_only", False) and rx and game):
+        return True
+    return bool(re.search(rx, game))
+
+
+def _fit(packs, pid: str, game: str) -> str | None:
+    """pid itself, or its nearest parent that fits the stream's game (gta6 -> gaming), or None."""
+    cur, seen = pid, set()
+    while cur in packs and cur not in seen:
+        seen.add(cur)
+        if _fits_game(packs[cur], game):
+            return cur
+        cur = packs[cur].extends
+    return None
+
+
 def resolve(cfg, explicit=None, game: str = "", title: str = "", source=None) -> str:
     """Niche id for one clip: the job's explicit niche, then the source's own setting, then the packs' [match]
-    regexes against the stream category (then title), then the configured default. Unknown ids are skipped."""
+    regexes against the stream category (then title), then the configured default. Unknown ids are skipped.
+    A game-specific pack (source setting or default) is swapped for its parent when the stream reports another
+    game, so off-game streams are judged and tagged as general gaming, never as that game."""
     packs, _ = load_all(cfg)
-    for cand in (explicit, source):
-        c = clean_id(cand)
-        if c in packs:
-            return c
+    c = clean_id(explicit)
+    if c in packs:
+        return c
+    c = clean_id(source)
+    if c in packs:
+        f = _fit(packs, c, game or "")
+        if f:
+            return f
     order = sorted(packs, key=lambda i: (-_depth(packs, i), i))      # children before their parent
     for field, text in (("category_regex", game), ("title_regex", title)):
         if not text:
@@ -342,7 +369,12 @@ def resolve(cfg, explicit=None, game: str = "", title: str = "", source=None) ->
             rx = packs[pid].get("match", field, "")
             if rx and re.search(rx, text):
                 return pid
-    return default_id(cfg)
+    d = default_id(cfg)
+    if d in packs:
+        f = _fit(packs, d, game or "")
+        if f:
+            return f
+    return d
 
 
 # ---------------------------------------------------------------------------------- derived settings

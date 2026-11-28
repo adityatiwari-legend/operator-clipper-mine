@@ -798,6 +798,9 @@ def plan_queries(cfg, profile: dict, prev_winners: list[dict], use_ai: bool, ext
 
 
 # ---------------------------------------------------------------------------------------------- collect (no AI except the planner)
+FEED_RETRY_PAUSE_S = 20.0
+
+
 def _fetch_feed(row: dict) -> tuple[dict, dict | None, str]:
     """(row, parsed feed or None, error). Resolves the channel id first when it is not cached yet."""
     try:
@@ -1191,6 +1194,15 @@ def collect(cfg, store=None, use_api: bool = True, use_ai: bool = False, profile
     # 1. feeds of every watchlist channel (shared by all niches)
     with ThreadPoolExecutor(max_workers=6) as ex:
         results = list(ex.map(_fetch_feed, rows))
+    retry = [i for i, (_r, feed, _e) in enumerate(results) if feed is None]
+    if retry and not getattr(cfg, "_trends_no_retry", False):     # YouTube feeds fail in bursts (503): one slower pass
+        log.info("trend radar: %d of %d feeds failed, retrying them in 20 s", len(retry), len(rows))
+        time.sleep(FEED_RETRY_PAUSE_S)
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            again = list(ex.map(_fetch_feed, [results[i][0] for i in retry]))
+        for i, r in zip(retry, again):
+            if r[1] is not None:
+                results[i] = r
     ok = failed = 0
     feeds: list[tuple[dict, dict]] = []
     medians: dict[str, float] = {}
@@ -1883,6 +1895,11 @@ def _run_locked(cfg, store, use_ai, apply) -> dict:
         _save_snapshot(cfg, ran_at, [_trim_item(i) for i in snap.values()])
         if not snap:
             raise RuntimeError("no trend data could be fetched (check the network connection)")
+        wl = (col["sources"] or {}).get("watchlist") or {}
+        if not key and wl.get("channels") and wl.get("ok", 0) * 2 < wl["channels"]:
+            # too thin to trust: keep the current playbook and try again in 3 hours (status error = short retry gap)
+            raise RuntimeError(f"only {wl.get('ok', 0)} of {wl['channels']} YouTube channels answered and there is no "
+                               "YouTube API key: the playbook was kept and the radar retries in 3 hours")
         if use_ai:
             # one playbook per niche: the first profile (the default niche) drives the top-level status / proposal,
             # the others record their own status under res["niches"][id]

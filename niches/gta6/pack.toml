@@ -12,6 +12,9 @@ legacy_playbook = true
 [match]
 category_regex = '(?i)grand theft auto vi|gta ?(6|vi)\b'
 title_regex = '(?i)grand theft auto vi|gta ?(6|vi)\b'
+# Only GTA 6: when a stream reports another game (World of Warcraft, Rainbow Six...), its clips use the parent pack
+# (gaming) instead, so they are never judged, titled or tagged as GTA 6.
+game_only = true
 
 [detect]
 discovery = 0.5
