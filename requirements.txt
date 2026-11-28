@@ -1,0 +1,11 @@
+streamlink==8.6.3
+Pillow==13.0.0
+numpy==2.5.5
+websockets==17.4
+google-api-python-client==2.202.0
+google-auth-oauthlib==1.5.0
+google-auth-httplib2==0.4.4
+keyring==25.7.0
+mediapipe==1.2.3
+anthropic==1.17.0
+tzdata>=2025.2; sys_platform == "win32"

@@ -1,0 +1,54 @@
+# Custom: a neutral starting point. Copy this folder to data/niches/<your-id>/ and edit it (or edit this one in
+# place by copying it there under the same id: the data/niches/ copy wins). Only list the keys you want to change.
+
+[pack]
+id = "custom"
+name = "Custom"
+description = "A neutral pack for anything else: you set the persona, examples, themes and weights."
+
+[clip]
+min_seconds = 8
+max_seconds = 60
+target = "10 to 40 seconds"
+
+[layout]
+default = "stack"
+
+[detect]
+chat = 0.6
+audio = 0.6
+discovery = 0.2
+transcript_scan = false
+
+[ai]
+persona = "a short-form clipping channel (YouTube Shorts, Instagram Reels, TikTok)"
+source_kind = "a video or stream"
+clips_what = "videos"
+person_word = "creator"
+header = "SOURCE"
+person_label = "Creator"
+what_counts = "a moment a stranger would understand and care about within two seconds: a strong reaction, a funny line, a surprise, a skill, or a story with a payoff."
+themes = ["funny", "story", "reveal", "skill", "fail", "emotional", "wholesome", "chaos", "other"]
+name_examples = []
+
+[export]
+instagram_hashtags = ["#clips", "#reels", "#viral"]
+
+[research]
+can_make = "we only clip other people's videos and streams; we have no footage of our own. When a winning format needs footage we don't have, translate it into what a clip can do, and say so in one line."
+seed_queries = []
+topic_keywords = []
+seed_handles = []
+chart_categories = ["entertainment"]
+regions = ["US"]
+
+[brain]
+scroll_stop = 0.12
+emotion = 0.12
+surprise = 0.12
+humor = 0.12
+clarity = 0.10
+payoff = 0.10
+talkability = 0.10
+shareability = 0.12
+rewatch = 0.10

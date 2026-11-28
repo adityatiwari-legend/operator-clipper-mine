@@ -1,0 +1,343 @@
+"""Review-server endpoints for accounts, sign-in, keys, posting and diagnostics. Each function takes the request
+Handler (`h`) and returns nothing: it writes the response itself. No response here ever contains a secret."""
+from __future__ import annotations
+
+import logging
+import platform
+import re
+import subprocess
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+from . import accounts, connect, instagram, posting, secrets, youtube
+from . import config as C
+from .platform_utils import popen_kwargs
+
+log = logging.getLogger("clipper.review")
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def _expiry_days(cfg, conn: dict):
+    exp = conn.get("expires")
+    return None if not exp else round((float(exp) - time.time()) / 86400.0, 1)
+
+
+def connections_view(cfg) -> list[dict]:
+    out = []
+    users: dict[str, list[str]] = {}
+    for a in accounts.list(cfg, "instagram"):
+        users.setdefault(a.get("connection") or "", []).append(a["id"])
+    for c in accounts.connections(cfg):
+        has = secrets.has(c.get("secret") or "")
+        exp = c.get("expires")
+        state = "not_connected" if not has else ("expired" if exp and float(exp) <= time.time() else "connected")
+        out.append({"id": c["id"], "platform": c.get("platform"), "label": c.get("label"), "token_kind": c.get("token_kind"),
+                    "expires": exp, "days_left": _expiry_days(cfg, c), "added": c.get("added"), "state": state,
+                    "accounts": users.get(c["id"], [])})
+    return out
+
+
+def get_accounts(h):
+    cfg, store = h.cfg, h.store
+    now = time.time()
+    w = h._watcher()["running"]
+    data = accounts.load(cfg)
+    mig = dict(data.get("migration") or {})
+    h._json({"ok": True,
+             "accounts": [posting.summary(cfg, store, a, now, watcher_running=w) for a in data["accounts"]],
+             "connections": connections_view(cfg),
+             "google": {"client_secret": secrets.has("google:client_secret")},
+             "keys": {"youtube_api": secrets.has("key:youtube_api"), "anthropic": secrets.has("anthropic:api_key")},
+             "secret_backend": secrets.backend(),
+             "ceilings": accounts.CEILING,
+             "watcher_running": w,
+             "migration": {k: mig.get(k) for k in ("at", "from_files", "files_safe_to_delete_after_check", "posts_backfilled")
+                           if k in mig}})
+
+
+def post_account(h, account_id: str, payload: dict):
+    cfg = h.cfg
+    if not ID_RE.match(account_id) or not accounts.get(cfg, account_id):
+        return h._err(404, "no such account")
+    try:
+        new, warns = accounts.update(cfg, account_id, payload)
+    except accounts.AccountError as e:
+        return h._err(400, str(e))
+    h._json({"ok": True, "account": posting.summary(cfg, h.store, new, watcher_running=h._watcher()["running"]),
+             "warnings": warns})
+
+
+def remove_account(h, account_id: str):
+    if not ID_RE.match(account_id) or not accounts.remove(h.cfg, account_id):
+        return h._err(404, "no such account")
+    h._json({"ok": True, "removed": account_id})
+
+
+def test_account(h, account_id: str):
+    a = accounts.get(h.cfg, account_id) if ID_RE.match(account_id) else None
+    if not a:
+        return h._err(404, "no such account")
+    h._json(connect.test_account(h.cfg, a))
+
+
+def post_client_secret(h, payload: dict):
+    try:
+        res = connect.store_client_secret(h.cfg, payload.get("json"))
+    except connect.ConnectError as e:
+        return h._err(400, str(e))
+    h._json(res)
+
+
+def post_key(h, name: str, payload: dict, remove: bool):
+    try:
+        if remove:
+            connect.remove_key(h.cfg, name)
+        else:
+            connect.set_key(h.cfg, name, payload.get("value"))
+    except connect.ConnectError as e:
+        return h._err(400, str(e))
+    h._json({"ok": True, "name": name, "set": not remove})
+
+
+def get_ai(h):
+    """Settings > AI status: whether a key is stored and which backend is active. Never contains the key."""
+    from . import ai
+    st = ai.status(h.cfg)
+    h._json({"ok": True, **{k: st[k] for k in ("configured", "key_stored", "key_from_env", "backend_setting", "backend", "cli_found",
+                                               "ready", "model", "api_model", "enabled")}})
+
+
+def post_ai_test(h):
+    """POST /api/ai/test: one tiny real call with the active backend ("Test AI" button). Errors are scrubbed."""
+    from . import ai
+    cfg = h.cfg
+    secrets.prime([ai.KEY_SECRET])
+    try:
+        res = ai.check_connection(cfg)
+    except Exception as e:  # noqa: BLE001
+        msg = secrets.scrub(str(e) or e.__class__.__name__)[:400]
+        return h._json({"ok": False, "error": msg, "backend": ai.active_backend(cfg)}, 502)
+    h._json({"ok": True, "backend": res["backend"], "model": res["model"]})
+
+
+def get_setup(h):
+    """GET /api/setup: the three first-run steps (AI, account, stream), from doctor's local checks. No paid calls."""
+    from . import doctor
+    h._json(doctor.setup_status(h.cfg))
+
+
+def meta_connect(h, payload: dict):
+    try:
+        res = connect.meta_connect(h.cfg, payload.get("token"), payload.get("connection") or None)
+    except connect.ConnectError as e:
+        return h._err(400, str(e))
+    h._json({"ok": True, **res})
+
+
+def meta_accounts(h, conn_id: str):
+    try:
+        res = connect.meta_accounts(h.cfg, conn_id)
+    except connect.ConnectError as e:
+        return h._err(400, str(e))
+    h._json({"ok": True, **res})
+
+
+def instagram_add(h, payload: dict):
+    cid, uid = payload.get("connection"), payload.get("ig_user_id")
+    if not isinstance(cid, str) or not ID_RE.match(cid) or not isinstance(uid, (str, int)):
+        return h._err(400, "connection and ig_user_id are required")
+    try:
+        acct = connect.instagram_add(h.cfg, cid, uid)
+    except connect.ConnectError as e:
+        return h._err(400, str(e))
+    from .accounts import backfill_legacy_posts
+    backfill_legacy_posts(h.cfg, h.store)
+    h._json({"ok": True, "account": posting.summary(h.cfg, h.store, acct, watcher_running=h._watcher()["running"])})
+
+
+def meta_remove(h, conn_id: str, payload: dict):
+    if not ID_RE.match(conn_id):
+        return h._err(404, "no such connection")
+    try:
+        removed = accounts.remove_connection(h.cfg, conn_id, force=bool(payload.get("force")))
+    except accounts.AccountError as e:
+        return h._err(409 if "still use" in str(e) else 404, str(e))
+    h._json({"ok": True, "removed_accounts": removed})
+
+
+# ---------------------------------------------------------------- Google sign-in redirects
+def google_start(h, query: str):
+    from urllib.parse import parse_qs
+    acct = (parse_qs(query).get("account") or ["new"])[0]
+    if acct != "new" and not ID_RE.match(acct):
+        return h._err(400, "bad account")
+    host = (h.headers.get("Host") or "").strip()
+    redirect = f"http://{host}/oauth/google/callback"
+    try:
+        url = connect.google_start(h.cfg, acct, redirect)
+    except connect.ConnectError as e:
+        return h.redirect("/#accounts?error=" + urllib.parse.quote(str(e)[:140]))
+    except Exception as e:  # noqa: BLE001
+        log.warning("google start failed: %s", e.__class__.__name__)
+        return h.redirect("/#accounts?error=" + urllib.parse.quote("Could not start the Google sign-in"))
+    h.redirect(url)
+
+
+def google_callback(h, query: str):
+    from urllib.parse import parse_qs
+    q = parse_qs(query)
+    try:
+        dest = connect.google_callback(h.cfg, (q.get("state") or [""])[0], (q.get("code") or [None])[0],
+                                       (q.get("error") or [None])[0])
+    except connect.ConnectError as e:
+        body = ("<!doctype html><meta charset=utf-8><title>Sign-in link expired</title>"
+                "<body style='font:16px system-ui;padding:40px;max-width:560px'><h2>Sign-in link expired</h2>"
+                f"<p>{_esc(str(e))}</p><p><a href='/#accounts'>Back to the Accounts page</a></p>")
+        return h._send(400, body.encode(), "text/html; charset=utf-8")
+    h.redirect(dest)
+
+
+def _esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+# ---------------------------------------------------------------- posting
+def _posts_view(cfg, rows: list[dict]) -> list[dict]:
+    names = {a["id"]: a.get("name") for a in accounts.list(cfg)}
+    return [{"account_id": p["account_id"], "account_name": names.get(p["account_id"], p["account_id"]),
+             "platform": p["platform"], "status": p["status"], "url": p.get("url") or "",
+             "error": secrets.scrub(p.get("error") or "")} for p in rows]
+
+
+def post_to(h, clip, payload: dict, save_text, clean_text):
+    cfg, store = h.cfg, h.store
+    ids = payload.get("accounts")
+    if not isinstance(ids, list) or not ids or len(ids) > 30 or not all(isinstance(x, str) and ID_RE.match(x) for x in ids):
+        return h._err(400, "accounts must be a non-empty list of account ids")
+    if "title" in payload or "description" in payload:
+        try:
+            title, desc = clean_text(payload, clip)
+        except ValueError as e:
+            return h._err(400, str(e))
+        save_text(store, clip["id"], title, desc)
+    queue = bool(payload.get("queue"))
+    if queue and not h._watcher()["running"]:
+        return h._err(409, "the clipper is not running, so queued posts would wait. Post now instead, or start it.")
+    res = posting.post_now(cfg, store, clip["id"], ids, queue=queue)
+    body = {"ok": bool(res["accepted"]), "id": clip["id"], "accepted": res["accepted"], "rejected": res["rejected"],
+            "queued": queue and bool(res["accepted"]), "posts": _posts_view(cfg, store.posts_for_clip(clip["id"]))}
+    if not res["accepted"]:
+        body["error"] = "; ".join(f"{r['account_id']}: {r['reason']}" for r in res["rejected"])[:400] or "nothing to post"
+        return h._json(body, 409)
+    h._json(body)
+
+
+def legacy_post(h, clip, payload: dict, save_text, clean_text, postable):
+    """POST /api/clips/<id>/post: the old YouTube button. Blocks until the upload ends, like it used to."""
+    cfg, store = h.cfg, h.store
+    cid = clip["id"]
+    ch = payload.get("channel")
+    if ch is not None and ch != "" and not isinstance(ch, str):
+        return h._err(400, "bad channel")
+    acct = posting.route_youtube(cfg, clip, ch or None)
+    if acct is None:
+        names = [a["id"] for a in accounts.list(cfg, "youtube")]
+        if ch:
+            return h._err(400, f"unknown channel {ch!r}; choose one of {names}")
+        return h._err(409, "No YouTube account is set up yet. Connect one on the Accounts page.")
+    fresh = store.get(cid)
+    if fresh["status"] not in postable:
+        return h._err(409, f"clip is {fresh['status']}, cannot post")
+    try:
+        title, desc = clean_text(payload, fresh)
+    except ValueError as e:
+        return h._err(400, str(e))
+    if not Path(fresh.get("path") or "").is_file():
+        return h._err(409, "video file is missing")
+    save_text(store, cid, title, desc)
+    res = posting.post_now(cfg, store, cid, [acct["id"]])
+    if not res["accepted"]:
+        why = res["rejected"][0]["reason"] if res["rejected"] else "could not start"
+        if "not connected" in why or "expired" in why:
+            flag = "" if acct["id"] == "yt-main" else f" ({acct['id']})"
+            return h._err(409, f"Channel {acct.get('name')}{flag} is not signed in yet: connect it on the Accounts page "
+                               "(or run .venv/bin/python -m clipper auth)")
+        return h._err(409, why)
+    res["wait"](None)
+    p = store.get_post(cid, acct["id"]) or {}
+    if p.get("status") == "posted":
+        return h._json({"ok": True, "id": cid, "status": "uploaded", "url": p.get("url"), "video_id": p.get("remote_id"),
+                        "account_id": acct["id"]})
+    if p.get("status") == "queued":
+        store.drop_queued(cid, acct["id"])
+        return h._err(429, f"YouTube quota/upload limit reached ({secrets.scrub(p.get('error') or '')[:120]}). "
+                           "Try again after midnight Pacific.")
+    msg = secrets.scrub(p.get("error") or "upload did not complete")[:500]
+    if re.search(r"not connected|reconnect|sign-in", msg, re.I):
+        return h._err(409, f"Channel {acct.get('name')} is not signed in: {msg}")
+    return h._err(502, f"upload failed: {msg}")
+
+
+def legacy_post_ig(h, clip, payload: dict, save_text, clean_text):
+    """POST /api/clips/<id>/post-ig: the old Instagram button (async; the page follows ig_status)."""
+    cfg, store = h.cfg, h.store
+    cid = clip["id"]
+    ig = next((a for a in accounts.list(cfg, "instagram") if a.get("enabled", True)), None)
+    if not ig or accounts.state(cfg, ig) in ("not_connected",):
+        return h._err(409, "Instagram not connected (see INSTAGRAM_SETUP.md)")
+    fresh = store.get(cid)
+    if fresh.get("ig_status") in ("posted", "posting"):
+        return h._err(409, f"already {fresh['ig_status']} on Instagram")
+    if fresh["status"] in ("skipped", "uploading") or not Path(fresh.get("path") or "").is_file():
+        return h._err(409, "clip has no video to post")
+    if "title" in payload or "description" in payload:
+        try:
+            title, desc = clean_text(payload, fresh)
+        except ValueError as e:
+            return h._err(400, str(e))
+        save_text(store, cid, title, desc)
+    res = posting.post_now(cfg, store, cid, [ig["id"]])
+    if not res["accepted"]:
+        return h._err(409, res["rejected"][0]["reason"] if res["rejected"] else "could not start")
+    h._json({"ok": True, "id": cid, "ig_status": "posting", "account_id": ig["id"]})
+
+
+# ---------------------------------------------------------------- diagnostics
+def _run(cmd: list[str], timeout: float = 6.0) -> str:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, **popen_kwargs(low=False))
+        return ((r.stdout or r.stderr).strip().splitlines() or [""])[0][:160]
+    except Exception as e:  # noqa: BLE001
+        return f"unavailable ({e.__class__.__name__})"
+
+
+def diagnostics_text(cfg, store, watcher: dict) -> str:
+    import clipper
+    secrets.prime(accounts.secret_names(cfg))
+    newest = max((p.stat().st_mtime for p in Path(clipper.__file__).parent.glob("*.py")), default=0)
+    lines = [f"Operator Clipper diagnostics ({time.strftime('%Y-%m-%d %H:%M:%S')})",
+             f"app version: {clipper.__version__}; code built/changed: {time.strftime('%Y-%m-%d', time.localtime(newest))}",
+             f"OS: {platform.platform()}", f"python: {sys.version.split()[0]} ({sys.executable})",
+             f"ffmpeg: {_run([C.find_bin('ffmpeg') or 'ffmpeg', '-version'])}",
+             f"streamlink: {_run([C.find_bin('streamlink') or 'streamlink', '--version'])}"]
+    wb = C.find_bin(cfg.captions.whisper_bin)
+    lines.append(f"whisper: {wb or 'not found'}" + (f" ({time.strftime('%Y-%m-%d', time.localtime(Path(wb).stat().st_mtime))})"
+                                                    if wb and Path(wb).exists() else ""))
+    lines += [f"secret backend: {secrets.backend()}", f"watcher running: {watcher['running']}", "", "accounts:"]
+    now = time.time()
+    for a in accounts.list(cfg):
+        lim, st = a.get("limits") or {}, accounts.state(cfg, a, now)
+        lines.append(f"  {a['id']} [{a['platform']}] state={st} mode={a.get('mode')} enabled={a.get('enabled', True)} "
+                     f"today={store.posts_since(a['id'], now - 86400)}/{posting.cap_today(a, store, now)} limits={lim}")
+    for c in accounts.connections(cfg):
+        lines.append(f"  connection {c['id']} [{c.get('platform')}] kind={c.get('token_kind')} "
+                     f"has_token={secrets.has(c.get('secret') or '')}")
+    lines += ["", "last 200 log lines:"]
+    try:
+        tail = (Path(cfg.logs_dir) / "clipper.log").read_text(encoding="utf-8", errors="replace").splitlines()[-200:]
+    except OSError:
+        tail = ["(no log file)"]
+    lines += tail
+    return secrets.scrub(secrets.scrub("\n".join(lines))) + "\n"

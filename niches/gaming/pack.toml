@@ -1,0 +1,109 @@
+# Gaming streams (any game). The complete reference pack: every key a pack can set is here.
+# Other packs list only what differs. Tables merge key by key over the parent (extends); lists and text replace.
+
+[pack]
+id = "gaming"
+name = "Gaming stream"
+description = "Live streams of any game: chat spikes, streamer face reactions, screams and game events on screen."
+extends = ""
+
+[match]
+# Auto-detect: the stream category is tested against category_regex, then the title against title_regex.
+# Empty = never auto-picked (a source or job can still choose this pack, and it is the default when nothing matches).
+category_regex = ""
+title_regex = ""
+
+[clip]
+min_seconds = 8
+max_seconds = 90
+target = "8 to 20 seconds, and only go longer when a story genuinely needs it"
+
+[layout]
+# stack = facecam on top, gameplay below (today's look). Also known: full, speaker, action (speaker and action are
+# built later; until then they fall back to today's behaviour).
+default = "stack"
+
+[detect]
+# Share of candidate moments from each source (stored now, used by the senses step).
+chat = 1.0
+audio = 0.6
+discovery = 0.3
+transcript_scan = false
+
+[ai]
+persona = "a short-form clipping channel (YouTube Shorts, Instagram Reels, TikTok)"
+source_kind = "a live stream"
+clips_what = "streams"
+person_word = "streamer"
+header = "STREAM"
+person_label = "Streamer"
+category_label = "Game/category"
+title_label = "Stream title"
+link_label = "Stream link"
+transcript_label = "streamer and game audio, with timestamps"
+frames_hint = "location, vehicles, characters, menus, cutscenes, and what chat is reacting to when nobody speaks"
+what_counts = "a streamer reaction that is genuinely big (screaming, losing it laughing, speechless, rage), a fail or a win that chat explodes at, a clever or lucky play, a funny game bug or physics moment, a first look at something new, or a story beat with real feeling"
+first_look = ""
+skip_list = "raids, giveaways, sub trains, ads, BRB or starting-soon screens, tech issues, dead air, hateful content, chat spam unrelated to the stream content"
+banger = '''a clip people would send to friends: a genuinely shocked or explosive streamer reaction
+(screaming, jumping up, speechless, losing it laughing), chat going crazy at that exact moment (a flood of messages,
+caps, "LMAO", "NO WAY", "CLIP IT"), a jaw-dropping reveal, or a huge fail or win.'''
+title_examples = [
+  '''a reaction quote:   "bro I'm NOT paying that 😭"     a plain statement: "Kai found the fastest car in the game"''',
+  '''a question:         "did xQc just break the physics?"   lowercase casual:  "speed was not ready for the gator"''',
+  '''"<name> vs <thing>" "Lacy vs the final boss"''',
+]
+premise_examples = ["Speed starts *STEALING* the second he spawns in", "Kai Cenat shoots a basketball for the *FIRST* time in the game"]
+headline_examples = [["Speed when the gator", "starts running at him"], ["The new update *snitches* on you now"]]
+reaction_examples = ["AIM", "*LAUGHS*", "HOLD ON!", "*PULLS GUN*", "NO WAY"]
+social_caption_example = "this game has snitching teslas 😭"
+description_example = "Speed vs the final boss, round 1 😭"
+themes = ["fail", "funny", "bug", "npc", "realism", "reveal", "rage", "wholesome", "skill", "story", "car", "chaos", "other"]
+event_examples = ["ending", "first_boss", "beat_game", "rage_quit", "clutch", "speedrun_record", "bank_heist"]
+name_examples = ["Speed", "Kai", "xQc", "Carry", "Tim", "Doc"]
+language_audience = "a global and Indian gaming audience"
+regional_hashtag = ""
+
+[seo]
+# keyword = a word the title must carry (worked in naturally, or added as the first hashtag). Empty = none.
+keyword = ""
+match = ""
+keyword_note = "the stream is in this game"
+aliases = []
+hashtags = []
+tags = []
+
+[export]
+instagram_hashtags = ["#gaming", "#gamingclips", "#streamer", "#twitch"]
+keep_hashtag = ""
+
+[captions]
+keep_together = []
+
+[research]
+can_make = "we only clip other people's live streams (facecam + gameplay, chat reactions). We have no gameplay of our own, so we cannot make pure gameplay edits or side-by-side game comparisons from scratch. When a winning format is gameplay-only, translate it into what a stream clip can do (for example \"streamer notices the physics / realism detail and reacts\"), and say so in one line instead of telling the editor to make something it can't."
+seed_queries = ["gaming streamer funny moments", "streamer reacts gaming", "twitch funny moments"]
+topic_keywords = []
+seed_handles = []
+chart_categories = ["gaming"]
+regions = ["US", "IN"]
+
+[brain]
+# Weights of the nine judging dimensions (normalised to sum 1.0). Gaming: reaction size and surprise lead.
+scroll_stop = 0.14
+emotion = 0.18
+surprise = 0.17
+humor = 0.14
+clarity = 0.07
+payoff = 0.12
+talkability = 0.05
+shareability = 0.08
+rewatch = 0.05
+
+[senses]
+chat = 0.35
+loudness = 0.20
+sound_events = 0.15
+face = 0.15
+motion = 0.10
+speech = 0.05

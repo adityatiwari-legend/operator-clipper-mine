@@ -1,0 +1,88 @@
+# Events: sports, concerts, esports, conferences and launches. Crowd roar, big plays, drops, on-stage moments.
+
+[pack]
+id = "events"
+name = "Events"
+description = "Sports, concerts, esports and conferences: crowd roars, big plays, drops and on-stage moments."
+
+[match]
+category_regex = '(?i)sports|concert|esports|conference'
+title_regex = '(?i)\blive\b.*(match|game|concert|keynote|final)|esports|conference|keynote|grand final'
+
+[clip]
+min_seconds = 8
+max_seconds = 45
+target = "8 to 25 seconds: the build for a second or two, the peak, the crowd reaction"
+
+[layout]
+default = "action"
+
+[detect]
+chat = 0.7
+audio = 1.0
+discovery = 0.3
+transcript_scan = false
+
+[ai]
+source_kind = "a live event"
+clips_what = "events"
+person_word = "performer or player"
+header = "EVENT"
+person_label = "Event or channel"
+category_label = "Category"
+title_label = "Broadcast title"
+link_label = "Event link"
+transcript_label = "commentators, announcers and crowd, with timestamps"
+frames_hint = "the play or performance, scoreboards and graphics, the crowd, players' and performers' reactions, replays"
+what_counts = "the peak of the moment (a goal, a clutch play, a drop, a stage dive, a surprise guest, a big announcement) with the crowd or commentators reacting. The clip must make sense with the sound off: a clear action and a clear result. Do not clip build-up with no peak, or replays of something already clipped."
+skip_list = "ad breaks, sponsor reads, halftime filler, pre-show and countdown screens, tech issues, dead air, intros, hateful content, chat spam unrelated to the broadcast"
+banger = '''a clip people would send to friends: a last-second winner, a perfect or impossible play, a crowd going wild,
+a surprise appearance, a drop that lands, or a stunned silence followed by a roar.'''
+title_examples = [
+  '''a reaction quote:   "the whole stadium lost it"     a plain statement: "he scored from the halfway line"''',
+  '''a question:         "was that the play of the year?"   lowercase casual:  "the crowd was not ready for this drop"''',
+  '''"<name> vs <thing>" "Messi vs the offside trap"''',
+]
+premise_examples = ["A 17 year old hits a *HALFWAY* line winner in the final minute", "The crowd *ERUPTS* when the headliner walks out unannounced"]
+headline_examples = [["Final minute.", "Nobody expected *this*"], ["The drop hits and the crowd *explodes*"]]
+reaction_examples = ["GOAL", "*ROAR*", "WHAT A PLAY", "NO WAY", "CLUTCH"]
+social_caption_example = "the crowd lost it at the last second 😭"
+description_example = "The final minute of the grand final, in full chaos"
+themes = ["clutch", "upset", "crowd", "skill", "fail", "emotional", "funny", "reveal", "other"]
+event_examples = ["last_minute_winner", "grand_final", "surprise_guest", "stage_dive", "world_record", "keynote_reveal"]
+name_examples = ["Messi", "LeBron", "Faker", "the headliner"]
+language_audience = "a global audience"
+
+[seo]
+keyword = ""
+match = ""
+
+[export]
+instagram_hashtags = ["#sports", "#live", "#highlights", "#viral"]
+
+[research]
+can_make = "we only clip footage of public events we are allowed to clip (the action on stage or field, the crowd, commentators). We cannot film new angles. When a winning format needs footage we don't have, translate it into what an event clip can do, and say so in one line."
+seed_queries = ["best moments live event", "crowd goes wild", "esports clutch moment", "concert crowd reaction", "last second winner"]
+topic_keywords = []
+seed_handles = []
+chart_categories = ["sports", "entertainment", "gaming"]
+regions = ["US", "IN"]
+
+[brain]
+scroll_stop = 0.16
+emotion = 0.16
+surprise = 0.16
+humor = 0.05
+clarity = 0.08
+payoff = 0.10
+talkability = 0.07
+shareability = 0.12
+rewatch = 0.10
+
+[senses]
+chat = 0.15
+loudness = 0.30
+sound_events = 0.25
+face = 0.05
+motion = 0.20
+speech = 0.05

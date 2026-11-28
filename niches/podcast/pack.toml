@@ -1,0 +1,93 @@
+# Podcasts, interviews and talk shows: the value is in what is said. Hook line, story, hot take, quotable line.
+
+[pack]
+id = "podcast"
+name = "Podcast or interview"
+description = "Podcasts, interviews and talk shows: stories, hot takes, confessions, arguments and quotable lines."
+
+[match]
+category_regex = '(?i)podcast|interview|talk show'
+title_regex = '(?i)podcast|interview|talk show|ep(isode)? ?\d+'
+
+[clip]
+min_seconds = 15
+max_seconds = 75
+target = "15 to 60 seconds: one self-contained story, take or exchange that opens on the hook line and ends on the payoff"
+
+[layout]
+default = "speaker"
+
+[detect]
+chat = 0.3
+audio = 0.3
+discovery = 0.2
+transcript_scan = true
+
+[ai]
+persona = "a podcast clipping channel (YouTube Shorts, Instagram Reels, TikTok)"
+source_kind = "a podcast or interview episode"
+clips_what = "podcasts and interviews"
+person_word = "guest"
+header = "EPISODE"
+person_label = "Show or host"
+category_label = "Category"
+title_label = "Episode title"
+link_label = "Episode link"
+transcript_label = "the speakers, with timestamps"
+frames_hint = "who is on screen and who is speaking, facial reactions, laughter, on-screen names and graphics"
+what_counts = "a self-contained story with a payoff, a confession, a hot take someone will argue with, a quotable one-liner, a heated or funny exchange, or advice that stands alone. Open on the hook line, not on the question that led to it. If the clip needs the previous five minutes to make sense, skip it."
+skip_list = "sponsor reads, ad breaks, intro and outro boilerplate, housekeeping chatter, tech issues, long silences, small talk with no point, hateful content"
+banger = '''a clip people would send to friends: a confession nobody expected, a savage one-liner,
+a story with a twist that lands, a heated argument, or a take so sharp the room reacts (laughter, gasps, stunned silence).'''
+title_examples = [
+  '''a quote:            "I was fired the day my son was born"     a plain statement: "Theo explains why he quit his job"''',
+  '''a question:         "was Lex right about this?"                lowercase casual:  "he really said that on air"''',
+  '''"<guest> on <topic>" "Naval on why 99% of advice is useless"''',
+]
+premise_examples = ["Theo explains why he *QUIT* a six figure job overnight", "The guest admits the one *LIE* that built his company"]
+headline_examples = [["The host asks the question", "nobody else would"], ["He *finally* admits it on air"]]
+reaction_examples = ["WAIT", "*LAUGHS*", "OH WOW", "SAY WHAT", "FACTS"]
+social_caption_example = "this answer says everything 😭"
+description_example = "The moment he finally told the full story"
+themes = ["story", "hot_take", "advice", "funny", "argument", "confession", "wholesome", "other"]
+event_examples = ["big_confession", "heated_debate", "origin_story", "hot_take", "guest_walkout"]
+name_examples = ["Theo", "Lex", "Rogan", "Naval"]
+language_audience = "a global audience"
+
+[seo]
+keyword = ""
+match = ""
+
+[export]
+instagram_hashtags = ["#podcast", "#podcastclips", "#interview", "#viral"]
+
+[captions]
+# The guest's name and similar phrases are better kept on one line in the premise: add them here.
+keep_together = []
+
+[research]
+can_make = "we only clip other people's podcasts and interviews (the hosts and guests talking, their faces and reactions). We cannot record new content, add B-roll we don't have, or stage skits. When a winning format needs that, translate it into what a talking clip can do (a hook line, a burned caption, a punch-in on the reaction), and say so in one line."
+seed_queries = ["podcast clips", "podcast hot take", "podcast funny moment", "podcast interview clip", "podcast story time"]
+topic_keywords = []
+seed_handles = []
+chart_categories = ["entertainment", "people_blogs"]
+regions = ["US", "IN"]
+
+[brain]
+scroll_stop = 0.14
+emotion = 0.10
+surprise = 0.08
+humor = 0.06
+clarity = 0.16
+payoff = 0.14
+talkability = 0.20
+shareability = 0.10
+rewatch = 0.02
+
+[senses]
+chat = 0.05
+loudness = 0.10
+sound_events = 0.15
+face = 0.20
+motion = 0.05
+speech = 0.45

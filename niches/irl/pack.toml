@@ -1,0 +1,87 @@
+# IRL streams: walking, travel, Just Chatting, street interactions. Chaos, awkwardness and strangers' reactions.
+
+[pack]
+id = "irl"
+name = "IRL stream"
+description = "Walking and travel streams, Just Chatting and street interactions: chaos, awkward moments, strangers reacting."
+
+[match]
+category_regex = '(?i)just chatting|irl|travel'
+title_regex = '(?i)\birl\b|just chatting|travel'
+
+[clip]
+min_seconds = 8
+max_seconds = 60
+target = "10 to 30 seconds: the setup in one line, then the reaction"
+
+[layout]
+default = "full"
+
+[detect]
+chat = 1.0
+audio = 0.9
+discovery = 0.4
+transcript_scan = false
+
+[ai]
+source_kind = "a live IRL stream"
+header = "STREAM"
+person_word = "streamer"
+person_label = "Streamer"
+category_label = "Category"
+title_label = "Stream title"
+link_label = "Stream link"
+transcript_label = "the streamer, passers-by and street sound, with timestamps"
+frames_hint = "where the streamer is, who is around, strangers' faces and reactions, signs, crowds and anything unusual in the street"
+what_counts = "an interaction with a stranger that goes somewhere (awkward, funny, wholesome or heated), a sudden event nearby, a local reacting to the streamer, a bit that lands, or a clear moment of chaos. A walk with nothing happening is never postable."
+skip_list = "raids, giveaways, sub trains, ads, BRB or starting-soon screens, walking with no event, tech issues, dead air, faces of minors, private information such as addresses or plates, hateful content, chat spam unrelated to the stream content"
+banger = '''a clip people would send to friends: a stranger's priceless reaction, a stunt or dare that works,
+an awkward moment so big the streamer freezes, chat going crazy at that exact moment, or something truly unexpected happening in public.'''
+title_examples = [
+  '''a reaction quote:   "bro the whole bar went silent"     a plain statement: "Kai asked a cop for directions in Tokyo"''',
+  '''a question:         "did that guy just recognise him?"   lowercase casual:  "she was NOT ready for that question"''',
+  '''"<name> vs <thing>" "Speed vs the Paris taxi driver"''',
+]
+premise_examples = ["A stranger in Tokyo *RECOGNISES* Kai and refuses to believe it", "Speed asks a street vendor for a *DISCOUNT* and it works"]
+headline_examples = [["When the stranger", "does not know who he is"], ["Tokyo locals *clock* him instantly"]]
+reaction_examples = ["WAIT", "*LAUGHS*", "OH NO", "RUN", "NO WAY"]
+social_caption_example = "he really asked a stranger that 😭"
+description_example = "Kai and the Tokyo street vendor, round 1 😭"
+themes = ["funny", "awkward", "chaos", "wholesome", "stranger", "stunt", "scary", "reveal", "rage", "other"]
+event_examples = ["street_fight", "proposal", "got_lost", "met_fan", "police_stop", "food_challenge"]
+name_examples = ["Speed", "Kai", "Adin", "Sam", "Nick", "Fanum"]
+language_audience = "a global and Indian audience"
+
+[seo]
+keyword = ""
+match = ""
+
+[export]
+instagram_hashtags = ["#irl", "#streamer", "#streamerclips", "#funny"]
+
+[research]
+can_make = "we only clip other people's IRL streams (the streamer, the people around them, chat reactions). We cannot film anything ourselves. When a winning format needs footage we don't have, translate it into what an IRL stream clip can do, and say so in one line."
+seed_queries = ["irl stream funny moments", "streamer irl reaction", "just chatting funny moments", "irl stream stranger reacts"]
+topic_keywords = []
+seed_handles = []
+chart_categories = ["entertainment", "people_blogs"]
+regions = ["US", "IN"]
+
+[brain]
+scroll_stop = 0.12
+emotion = 0.12
+surprise = 0.14
+humor = 0.20
+clarity = 0.08
+payoff = 0.08
+talkability = 0.07
+shareability = 0.14
+rewatch = 0.05
+
+[senses]
+chat = 0.25
+loudness = 0.20
+sound_events = 0.15
+face = 0.20
+motion = 0.10
+speech = 0.10

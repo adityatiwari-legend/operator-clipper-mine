@@ -1,0 +1,62 @@
+# GTA 6 streams: a sub pack of gaming. Only what differs from gaming is listed here.
+
+[pack]
+id = "gta6"
+name = "GTA 6"
+description = "GTA 6 streams (a sub pack of gaming): launch-window first looks, Vice City moments, NPC and physics clips."
+extends = "gaming"
+# The project-root playbook.md (ai.playbook_file) is the live GTA 6 playbook: it is copied to data/playbooks/gta6.md
+# once on first use (the original is left in place).
+legacy_playbook = true
+
+[match]
+category_regex = '(?i)grand theft auto vi|gta ?(6|vi)\b'
+title_regex = '(?i)grand theft auto vi|gta ?(6|vi)\b'
+
+[detect]
+discovery = 0.5
+
+[ai]
+# The game just came out, so first looks count as postable (only while ai.launch_mode is on). It replaces what_counts.
+what_counts = ""
+first_look = '''LAUNCH WINDOW (the game just came out and everyone is exploring it): viewers want to SEE the new game, so be generous.
+A clip is postable when it shows something new even if chat is calm: a new location, landmark or view of the map, a vehicle,
+weapon, outfit, phone app, character, mission, mechanic, physics or graphics detail, NPC behaviour, weather or time of day,
+an Easter egg, or the streamer's first reaction to any of these. A clean first-look clip with the streamer reacting is a 6;
+a striking reveal, funny discovery or big reaction is 7-8; viral level 9-10. Only skip (post=false) for the hard exclusions
+below or when nothing at all happens. First-look titles name the specific thing seen, for example
+"GTA 6: Speed Sees Vice City Beach For The First Time".'''
+title_examples = [
+  '''a reaction quote:   "bro I'm NOT paying that 😭"     a plain statement: "Kai found the fastest car in GTA 6"''',
+  '''a question:         "did xQc just break GTA 6?"        lowercase casual:  "speed was not ready for the gator"''',
+  '''"<name> vs <thing>" "Lacy vs the Vice City cops"''',
+]
+premise_examples = ["Speed starts *STEALING* the second he starts playing GTA 6", "Kai Cenat shoots a basketball for the *FIRST* time in GTA 6"]
+headline_examples = [["Speed when the gator", "starts running at him"], ["GTA 6 NPCs really *snitch* on you now"]]
+social_caption_example = "GTA 6 has snitching teslas 😭"
+description_example = "Speed vs the Vice City gator, round 1 😭"
+event_examples = ["ending", "chapter1_end", "first_mission", "beat_game", "six_stars", "gator", "tesla_snitch", "lucia_meet", "bank_heist"]
+language_audience = "a global and Indian GTA audience"
+regional_hashtag = "#GTA6India"
+
+[seo]
+keyword = "GTA 6"
+match = '(?i)grand theft auto vi|gta ?(6|vi)\b'
+aliases = ["gtavi", "gta6", "grandtheftautovi", "grandtheftauto6"]
+hashtags = ["#GTA6", "#GTAVI"]
+tags = ["GTA 6", "GTA VI", "GTA 6 gameplay", "GTA 6 funny moments", "GTA 6 clips"]
+
+[export]
+instagram_hashtags = ["#gta6", "#gta6clips", "#gtavi", "#gaming"]
+keep_hashtag = "#gta6"
+
+[captions]
+# Phrases the caption line breaking never splits.
+keep_together = ["GTA 6", "GTA VI"]
+
+[research]
+seed_queries = ["gta 6", "gta 6 funny", "gta 6 streamer"]
+topic_keywords = ["gta 6", "gta6", "gta vi", "gtavi", "gta 6's", "#gta6", "grand theft auto"]
+seed_handles = []   # optional: YouTube handles of channels you want the trend radar to watch closely
+chart_categories = ["gaming"]
+regions = ["US", "IN"]
