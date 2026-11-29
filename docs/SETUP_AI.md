@@ -14,7 +14,11 @@ Uses your own Claude Code login. Usage counts against the limits of your own Cla
 
 Paste your own key from https://console.anthropic.com/ into Settings > AI and press Save. Usage is billed per use by Anthropic, to your key. The key is stored in your operating system keychain (or a restricted file if there is no keychain) and is never shown again. Set a spending limit in the Anthropic console if you want a hard cap.
 
-The "How the clipper talks to Claude" control has three choices: Auto (uses your API key when one is saved, otherwise Claude Code), Claude Code, and API key. Pick the model for the API key there too: Opus 5.5 is recommended, Sonnet 5.5 and Haiku 5.5 cost less. Press Test AI to make one tiny call and see that it works. You can also set the `ANTHROPIC_API_KEY` environment variable instead; the clipper only reads it.
+The "How the clipper talks to the AI" control has four choices: Auto (Anthropic key -> Vultr key -> Claude Code), Claude Code, API key (Anthropic), and Vultr. Pick the model for the API key there too: Opus 5.5 is recommended, Sonnet 5.5 and Haiku 5.5 cost less. Press Test AI to make one tiny call and see that it works. You can also set the `ANTHROPIC_API_KEY` environment variable instead; the clipper only reads it.
+
+## Option 3: Vultr Serverless Inference API key
+
+Paste your Vultr Serverless Inference key from the Vultr customer portal into **Settings > AI > Vultr Serverless Inference API key** and press **Save & fetch models**. The clipper verifies the key against `https://api.vultrinference.com/v1/models`, loads all available chat models on your account automatically into the **Model for Vultr** dropdown, and switches the AI backend to Vultr. You can also pass `VULTR_INFERENCE_API_KEY` via environment variable. If a selected Vultr model is text-only and rejects image inputs, the clipper automatically falls back to text-only analysis (transcript, chat, and audio/sensor timeline).
 
 ## What gets sent
 

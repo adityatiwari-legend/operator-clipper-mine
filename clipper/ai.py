@@ -1,10 +1,17 @@
 """AI moment analysis (Claude Code CLI, headless), output validation, and the heuristic fallback."""
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import logging
+import os
 import re
 import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from .recorder import _register
@@ -254,19 +261,26 @@ def extract_json(text: str) -> dict | None:
 
 
 # ---------------------------------------------------------------------------------- backends
-# ai.backend = "auto" (API when an Anthropic key is stored or ANTHROPIC_API_KEY is set, else the Claude Code CLI when
-# it can be found, else the AI is unavailable) | "cli" | "api". Everything that talks to Claude goes through
-# run_claude / run_claude_raw below; their return contracts are the same for both backends.
+# ai.backend = "auto" (Anthropic API key -> Vultr Serverless Inference key -> Claude Code CLI, else unavailable)
+# | "cli" | "api" | "vultr". Everything that talks to the AI goes through run_claude / run_claude_raw below.
 KEY_SECRET = "anthropic:api_key"
-BACKENDS = ("auto", "cli", "api")
+VULTR_SECRET = "vultr:api_key"
+VULTR_DEFAULT_BASE_URL = "https://api.vultrinference.com/v1"
+VULTR_MAX_TOKENS = 4096
+VULTR_MODEL_CACHE_TTL_S = 300.0
+BACKENDS = ("auto", "cli", "api", "vultr")
 DEFAULT_API_MODEL = "claude-opus-5-5"
 API_MODEL_ALIASES = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
 FALLBACK_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")   # models that take the server-side fallback beta
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 API_MAX_TOKENS = 16000
-UNAVAILABLE_MSG = ("The AI is not connected. In Settings > AI add an Anthropic API key, or install Claude Code "
+UNAVAILABLE_MSG = ("The AI is not connected. In Settings > AI add an Anthropic or Vultr API key, or install Claude Code "
                    "(npm install -g @anthropic-ai/claude-code) and sign in with `claude`.")
 AUTH_MSG = "Anthropic rejected the API key: replace it in Settings > AI"
+VULTR_AUTH_MSG = "Vultr rejected the API key: replace it in Settings > AI"
+
+_vultr_cache_lock = threading.Lock()
+_vultr_models_cache: dict[tuple[str, str], tuple[float, list[dict]]] = {}
 
 
 def stored_api_key() -> str | None:
@@ -280,8 +294,21 @@ def stored_api_key() -> str | None:
 
 def api_key() -> str | None:
     """The stored key, else the ANTHROPIC_API_KEY environment variable (read only), else None."""
-    import os
     return stored_api_key() or (os.environ.get("ANTHROPIC_API_KEY", "").strip() or None)
+
+
+def stored_vultr_key() -> str | None:
+    """The Vultr Inference key saved in the secret store (never returned to a person)."""
+    from . import secrets
+    try:
+        return secrets.get(VULTR_SECRET) or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def vultr_key() -> str | None:
+    """The stored Vultr key, else the VULTR_INFERENCE_API_KEY environment variable (read only), else None."""
+    return stored_vultr_key() or (os.environ.get("VULTR_INFERENCE_API_KEY", "").strip() or None)
 
 
 def cli_found(cfg) -> bool:
@@ -296,12 +323,14 @@ def backend_setting(cfg) -> str:
 
 
 def active_backend(cfg) -> str:
-    """"api", "cli" or "none" (nothing usable is configured)."""
+    """"api", "vultr", "cli" or "none" (nothing usable is configured)."""
     want = backend_setting(cfg)
-    if want in ("api", "cli"):
+    if want in ("api", "cli", "vultr"):
         return want
     if api_key():
         return "api"
+    if vultr_key():
+        return "vultr"
     return "cli" if cli_found(cfg) else "none"
 
 
@@ -310,18 +339,30 @@ def api_model(cfg) -> str:
     return API_MODEL_ALIASES.get(m.lower(), m)
 
 
+def vultr_model(cfg) -> str:
+    return str(getattr(cfg.ai, "vultr_model", "") or "").strip()
+
+
 def status(cfg) -> dict:
-    """What the Settings > AI block shows. Never contains the key; makes no network call."""
-    import os
+    """What the Settings > AI block shows. Never contains any key; makes no network call."""
     act = active_backend(cfg)
     stored = stored_api_key() is not None
     env = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+    v_stored = stored_vultr_key() is not None
+    v_env = bool(os.environ.get("VULTR_INFERENCE_API_KEY", "").strip())
+    v_model = vultr_model(cfg)
     cli = cli_found(cfg)
-    ready = (act == "api" and (stored or env)) or (act == "cli" and cli)
+    ready = ((act == "api" and (stored or env))
+             or (act == "vultr" and (v_stored or v_env))
+             or (act == "cli" and cli))
+    model_shown = (api_model(cfg) if act == "api"
+                   else (v_model or "auto") if act == "vultr"
+                   else str(cfg.ai.model))
     return {"configured": stored or env, "key_stored": stored, "key_from_env": env and not stored,
+            "vultr_configured": v_stored or v_env, "vultr_key_stored": v_stored,
+            "vultr_key_from_env": v_env and not v_stored, "vultr_model": v_model,
             "backend_setting": backend_setting(cfg), "backend": act, "cli_found": cli, "ready": bool(ready),
-            "model": api_model(cfg) if act == "api" else str(cfg.ai.model), "api_model": api_model(cfg),
-            "enabled": bool(cfg.ai.enabled)}
+            "model": model_shown, "api_model": api_model(cfg), "enabled": bool(cfg.ai.enabled)}
 
 
 def _api_error_text(e: Exception) -> str:
@@ -433,12 +474,213 @@ def _run_cli(cfg, prompt: str, image: Path | None = None, raw: bool = False):
     return obj
 
 
+_NON_CHAT_TYPES = {"embedding", "embeddings", "audio", "tts", "stt", "whisper", "image", "video", "music"}
+_NON_CHAT_RX = re.compile(r"(?:^|[-_/.])(tts|whisper|embed|embedding|flux|z-image|sdxl|stable-diffusion|rerank)(?:$|[-_/.0-9])", re.I)
+_VISION_RX = re.compile(r"(?:^|[-_/.])(vl|vision|multimodal|pixtral|llava|internvl|gemini|4o|claude)(?:$|[-_/.0-9])", re.I)
+
+
+def _vultr_base_url() -> str:
+    return (os.environ.get("VULTR_BASE_URL") or VULTR_DEFAULT_BASE_URL).strip().rstrip("/")
+
+
+def clear_vultr_cache() -> None:
+    with _vultr_cache_lock:
+        _vultr_models_cache.clear()
+
+
+def _vultr_err(err: Exception, key: str | None) -> str:
+    from . import secrets
+    return secrets.scrub(secrets.mask(str(err) or err.__class__.__name__, key))[:300]
+
+
+def _vultr_request(method: str, path: str, key: str, body: dict | None = None, timeout: float = 30.0) -> dict:
+    from . import secrets
+    secrets._remember(key)
+    url = _vultr_base_url() + path
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {"Authorization": f"Bearer {key}", "Accept": "application/json", "User-Agent": "operator-clipper"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        raw_err = e.read().decode("utf-8", "replace")
+        if e.code in (401, 403):
+            raise RuntimeError(VULTR_AUTH_MSG) from None
+        if e.code == 429:
+            raise RuntimeError(
+                f"Vultr rate limit or credit limit reached ({_vultr_err(RuntimeError(raw_err), key)})"
+            ) from None
+        err = RuntimeError(f"Vultr API error {e.code}: {_vultr_err(RuntimeError(raw_err or e.reason), key)}")
+        err.status_code = e.code  # type: ignore[attr-defined]
+        raise err from None
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Could not reach Vultr ({_vultr_err(RuntimeError(str(e.reason)), key)})") from None
+    except (TimeoutError, OSError) as e:
+        raise RuntimeError(f"Could not reach Vultr ({_vultr_err(e, key)})") from None
+    try:
+        parsed = json.loads(raw.decode("utf-8", "replace") or "{}")
+    except ValueError as e:
+        raise RuntimeError(f"Vultr returned invalid JSON ({e})") from None
+    if not isinstance(parsed, dict) and not isinstance(parsed, list):
+        raise RuntimeError("Vultr returned an unexpected response")
+    return parsed
+
+
+def _parse_vultr_models(payload) -> list[dict]:
+    """Normalize Vultr /v1/models responses (either partitioned {'chat': [...]} or OpenAI {'data': [...]})."""
+    raw_items: list = []
+    partitioned = False
+    if isinstance(payload, dict):
+        if isinstance(payload.get("chat"), list):
+            raw_items = payload["chat"]
+            partitioned = True
+        elif isinstance(payload.get("data"), list):
+            raw_items = payload["data"]
+        elif isinstance(payload.get("models"), list):
+            raw_items = payload["models"]
+    elif isinstance(payload, list):
+        raw_items = payload
+
+    out: list[dict] = []
+    seen: set[str] = set()
+    for it in raw_items:
+        if isinstance(it, str):
+            mid, meta = it.strip(), {}
+        elif isinstance(it, dict):
+            mid = str(it.get("id") or it.get("model") or it.get("name") or "").strip()
+            meta = it
+        else:
+            continue
+        if not mid or mid in seen:
+            continue
+        if not partitioned:
+            kind = str(meta.get("type") or meta.get("object") or meta.get("category") or meta.get("modality") or "").lower()
+            out_mods = {str(x).lower() for x in (meta.get("output_modalities") or []) if isinstance(x, str)}
+            if kind in _NON_CHAT_TYPES or (out_mods and "text" not in out_mods) or _NON_CHAT_RX.search(mid):
+                continue
+        feats = [str(f).lower() for f in (meta.get("features") or meta.get("capabilities") or []) if isinstance(f, str)]
+        in_mods = [str(m).lower() for m in (meta.get("input_modalities") or meta.get("modalities") or []) if isinstance(m, str)]
+        vision = bool(meta.get("vision") or "vision" in feats or "image" in in_mods or _VISION_RX.search(mid))
+        seen.add(mid)
+        out.append({"id": mid, "vision": vision, "features": feats})
+    return out
+
+
+def pick_default_vultr_model(models: list[dict]) -> str:
+    """Prefer the first vision-capable chat model if listed, else the first chat model."""
+    for m in models:
+        if m.get("vision"):
+            return m["id"]
+    return models[0]["id"] if models else ""
+
+
+def fetch_vultr_models(key: str | None = None, timeout: float = 15.0, refresh: bool = False) -> list[dict]:
+    """Fetch available chat models from Vultr Serverless Inference."""
+    from . import secrets
+    tok = (key if key is not None else vultr_key()) or ""
+    tok = tok.strip()
+    if not tok:
+        raise RuntimeError("No Vultr API key: add one in Settings > AI (or set VULTR_INFERENCE_API_KEY).")
+    secrets.prime([VULTR_SECRET])
+    secrets._remember(tok)
+    cache_key = (hashlib.sha256(tok.encode("utf-8")).hexdigest(), _vultr_base_url())
+    now = time.time()
+    if not refresh:
+        with _vultr_cache_lock:
+            hit = _vultr_models_cache.get(cache_key)
+            if hit and now - hit[0] < VULTR_MODEL_CACHE_TTL_S:
+                return [dict(m) for m in hit[1]]
+    payload = _vultr_request("GET", "/models", tok, timeout=timeout)
+    models = _parse_vultr_models(payload)
+    if not models:
+        raise RuntimeError("Vultr returned no usable chat models for this key")
+    with _vultr_cache_lock:
+        _vultr_models_cache[cache_key] = (now, models)
+    return [dict(m) for m in models]
+
+
+def _resolve_vultr_model(cfg, key: str) -> str:
+    m = vultr_model(cfg)
+    if m:
+        return m
+    return pick_default_vultr_model(fetch_vultr_models(key))
+
+
+def _extract_openai_text(resp: dict) -> str:
+    choices = resp.get("choices") or []
+    if not choices or not isinstance(choices[0], dict):
+        return ""
+    msg = choices[0].get("message") or {}
+    content = msg.get("content")
+    if isinstance(content, str):
+        text = content
+    elif isinstance(content, list):
+        parts = []
+        for blk in content:
+            if isinstance(blk, dict) and blk.get("type") in (None, "text", "output_text"):
+                parts.append(str(blk.get("text") or ""))
+            elif isinstance(blk, str):
+                parts.append(blk)
+        text = "".join(parts)
+    else:
+        text = str(content or "")
+    stripped = re.sub(r"<think>.*?</think>\s*", "", text, flags=re.S).strip()
+    return stripped or text
+
+
+def _run_vultr(cfg, prompt: str, image: Path | None = None, raw: bool = False):
+    """One Chat Completions call against Vultr Serverless Inference (OpenAI-compatible /v1/chat/completions)."""
+    from . import secrets
+    key = vultr_key()
+    if not key:
+        raise RuntimeError("No Vultr API key: add one in Settings > AI (or set VULTR_INFERENCE_API_KEY).")
+    secrets.prime([VULTR_SECRET])
+    secrets._remember(key)
+    model = _resolve_vultr_model(cfg, key)
+    timeout = float(getattr(cfg.ai, "timeout_seconds", 120))
+
+    def send_chat(with_image: Path | None) -> dict:
+        if with_image:
+            b64 = base64.b64encode(Path(with_image).read_bytes()).decode()
+            content: object = [
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+                {"type": "text", "text": prompt},
+            ]
+        else:
+            content = prompt
+        body = {"model": model, "max_tokens": VULTR_MAX_TOKENS,
+                "messages": [{"role": "user", "content": content}]}
+        return _vultr_request("POST", "/chat/completions", key, body=body, timeout=timeout)
+
+    try:
+        resp = send_chat(image)
+    except RuntimeError as e:
+        code = getattr(e, "status_code", 0)
+        if image is not None and code in (400, 415, 422):
+            log.warning("Vultr model %s rejected image input (%s); retrying text-only", model, str(e)[:140])
+            resp = send_chat(None)
+        else:
+            raise
+    text = _extract_openai_text(resp)
+    if raw:
+        return text
+    obj = extract_json(text)
+    if obj is None:
+        raise ValueError(f"no JSON in vultr reply: {text[:200]!r}")
+    return obj
+
+
 def run_claude(cfg, prompt: str, stop=None, image: Path | None = None, raw: bool = False):
-    """Ask Claude (API key or Claude Code CLI, see ai.backend). Returns the parsed JSON object, or the reply text with
-    raw=True. Raises on any failure (callers fall back to the heuristic)."""
+    """Ask the configured AI backend (Anthropic API, Vultr Serverless Inference, or Claude Code CLI).
+    Returns the parsed JSON object, or the reply text with raw=True. Raises on any failure."""
     act = active_backend(cfg)
     if act == "api":
         return _run_api(cfg, prompt, image, raw)
+    if act == "vultr":
+        return _run_vultr(cfg, prompt, image, raw)
     if act == "cli":
         return _run_cli(cfg, prompt, image, raw)
     raise RuntimeError(UNAVAILABLE_MSG)
@@ -453,7 +695,13 @@ def check_connection(cfg) -> dict:
     Returns {"ok": True, "backend", "model", "reply"}; raises with a scrubbed message on failure."""
     act = active_backend(cfg)
     reply = run_claude_raw(cfg, "Reply with the single word: pong").strip()
-    return {"ok": True, "backend": act, "model": api_model(cfg) if act == "api" else str(cfg.ai.model), "reply": reply[:40]}
+    if act == "api":
+        model = api_model(cfg)
+    elif act == "vultr":
+        model = _resolve_vultr_model(cfg, vultr_key() or "")
+    else:
+        model = str(cfg.ai.model)
+    return {"ok": True, "backend": act, "model": model, "reply": reply[:40]}
 
 
 FACECAM_PROMPT = ('This is a frame from a live stream. Find the streamer\'s webcam / facecam overlay (the box showing the '

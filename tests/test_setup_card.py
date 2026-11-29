@@ -28,7 +28,9 @@ def test_page_has_the_card_hooks_and_theme_tokens():
 
 def test_settings_panel_has_the_ai_block():
     from clipper import panel
-    for needle in ('id="ai-backend"', "Auto", "Claude Code", "API key", 'id="ai-key"', 'type="password"', "Opus 5.5 (recommended)",
-                   "Sonnet 5.5", "Haiku 5.5", 'id="ai-test"', "billed by Anthropic to your key"):
+    for needle in ('id="ai-backend"', "Auto", "Claude Code", "API key", "Vultr", 'id="ai-key"', 'id="vultr-key"',
+                   'id="vultr-model"', 'type="password"', "Opus 5.5 (recommended)", "Sonnet 5.5", "Haiku 5.5",
+                   'id="ai-test"', "billed by Anthropic to your key"):
         assert needle in panel.HTML, needle
-    assert "/api/ai/test" in panel.JS and "/api/keys/anthropic" in panel.JS
+    for js_needle in ("/api/ai/test", "/api/keys/anthropic", "/api/keys/vultr", "/api/ai/vultr/models"):
+        assert js_needle in panel.JS, js_needle

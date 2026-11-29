@@ -49,7 +49,8 @@ def get_accounts(h):
              "accounts": [posting.summary(cfg, store, a, now, watcher_running=w) for a in data["accounts"]],
              "connections": connections_view(cfg),
              "google": {"client_secret": secrets.has("google:client_secret")},
-             "keys": {"youtube_api": secrets.has("key:youtube_api"), "anthropic": secrets.has("anthropic:api_key")},
+             "keys": {"youtube_api": secrets.has("key:youtube_api"), "anthropic": secrets.has("anthropic:api_key"),
+                      "vultr": secrets.has("vultr:api_key")},
              "secret_backend": secrets.backend(),
              "ceilings": accounts.CEILING,
              "watcher_running": w,
@@ -94,26 +95,57 @@ def post_key(h, name: str, payload: dict, remove: bool):
     try:
         if remove:
             connect.remove_key(h.cfg, name)
+            extra = None
         else:
-            connect.set_key(h.cfg, name, payload.get("value"))
+            extra = connect.set_key(h.cfg, name, payload.get("value"))
     except connect.ConnectError as e:
         return h._err(400, str(e))
-    h._json({"ok": True, "name": name, "set": not remove})
+    h.server.stamp = None
+    body = {"ok": True, "name": name, "set": not remove}
+    if isinstance(extra, dict):
+        body.update(extra)
+    h._json(body)
 
 
 def get_ai(h):
     """Settings > AI status: whether a key is stored and which backend is active. Never contains the key."""
     from . import ai
     st = ai.status(h.cfg)
-    h._json({"ok": True, **{k: st[k] for k in ("configured", "key_stored", "key_from_env", "backend_setting", "backend", "cli_found",
-                                               "ready", "model", "api_model", "enabled")}})
+    h._json({"ok": True, **{k: st[k] for k in (
+        "configured", "key_stored", "key_from_env",
+        "vultr_configured", "vultr_key_stored", "vultr_key_from_env", "vultr_model",
+        "backend_setting", "backend", "cli_found", "ready", "model", "api_model", "enabled",
+    )}})
+
+
+def get_vultr_models(h):
+    """GET /api/ai/vultr/models: live-fetch available chat models from Vultr Serverless Inference."""
+    from . import ai
+    key = ai.vultr_key()
+    if not key:
+        return h._err(400, "Add a Vultr Inference API key first.")
+    refresh = "refresh=1" in (h.path.partition("?")[2] or "")
+    try:
+        models = ai.fetch_vultr_models(key, refresh=refresh)
+    except Exception as e:  # noqa: BLE001
+        return h._json({"ok": False, "error": secrets.scrub(str(e) or e.__class__.__name__)[:300]}, 502)
+    cur = ai.vultr_model(h.cfg)
+    ids = [m["id"] for m in models]
+    selected = cur if cur in ids else ai.pick_default_vultr_model(models)
+    if selected and selected != cur:
+        try:
+            C.update_settings({"ai": {"vultr_model": selected}}, h.cfg.path)
+            h.server.stamp = None
+        except ValueError:
+            pass
+    h._json({"ok": True, "models": models, "selected": selected})
 
 
 def post_ai_test(h):
     """POST /api/ai/test: one tiny real call with the active backend ("Test AI" button). Errors are scrubbed."""
     from . import ai
     cfg = h.cfg
-    secrets.prime([ai.KEY_SECRET])
+    secrets.prime([ai.KEY_SECRET, ai.VULTR_SECRET])
     try:
         res = ai.check_connection(cfg)
     except Exception as e:  # noqa: BLE001

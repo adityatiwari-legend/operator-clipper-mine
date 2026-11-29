@@ -174,11 +174,15 @@ def check_ai(cfg) -> Check:
     if not st["enabled"]:
         return Check(WARN, "AI backend", "ai.enabled is false: clips get a heuristic range and templated text",
                      "set enabled = true under [ai] in config.toml")
-    fix = "Settings > AI: paste an Anthropic API key, or install Claude Code (npm install -g @anthropic-ai/claude-code) and run `claude` once"
+    fix = "Settings > AI: paste an Anthropic or Vultr API key, or install Claude Code (npm install -g @anthropic-ai/claude-code) and run `claude` once"
     if st["backend"] == "api":
         if st["configured"]:
             return Check(OK, "AI backend", f"Anthropic API key {'from ANTHROPIC_API_KEY' if st['key_from_env'] else 'stored'}, model {st['api_model']}")
         return Check(FAIL, "AI backend", "ai.backend is \"api\" but no key is stored", fix)
+    if st["backend"] == "vultr":
+        if st["vultr_configured"]:
+            return Check(OK, "AI backend", f"Vultr Inference key {'from VULTR_INFERENCE_API_KEY' if st['vultr_key_from_env'] else 'stored'}, model {st['vultr_model'] or 'auto'}")
+        return Check(FAIL, "AI backend", "ai.backend is \"vultr\" but no Vultr key is stored", fix)
     if st["backend"] == "cli":
         if st["cli_found"]:
             return Check(OK, "AI backend", f"Claude Code CLI {cfg.ai.cli}, model {cfg.ai.model}")
@@ -277,7 +281,7 @@ def setup_status(cfg) -> dict:
     streams_c = check_streams(cfg)
     steps = [
         {"id": "ai", "title": "Connect the AI", "done": ai_c.level == OK, "detail": ai_c.detail if ai_c.level == OK else
-         "Add an Anthropic API key or sign in to Claude Code so Claude can judge and title your clips.", "href": "#settings/ai"},
+         "Add an Anthropic or Vultr API key, or sign in to Claude Code so the AI can judge and title your clips.", "href": "#settings/ai"},
         {"id": "accounts", "title": "Connect an account", "done": bool(connected), "detail": f"{len(connected)} connected" if connected else
          "Connect YouTube or Instagram to post from here. You can review and export clips without one.", "href": "#settings/accounts"},
         {"id": "streams", "title": "Add a stream", "done": streams_c.level == OK, "detail": streams_c.detail if streams_c.level == OK else

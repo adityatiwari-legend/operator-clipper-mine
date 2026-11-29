@@ -83,6 +83,11 @@ def test_ai_levels(cfg, tmp_path):
     assert c.level == "OK" and "sk-ant" not in c.detail
     cfg.ai.backend = "cli"
     assert doctor.check_ai(cfg).level == "FAIL"
+    cfg.ai.backend = "vultr"
+    assert doctor.check_ai(cfg).level == "FAIL"
+    secrets.set(ai.VULTR_SECRET, "vultr_test_token_" + "k" * 20)
+    vc = doctor.check_ai(cfg)
+    assert vc.level == "OK" and "Vultr" in vc.detail and "vultr_test_token" not in vc.detail
 
 
 def test_command_line_exit_code(cfg, good_bins, monkeypatch):

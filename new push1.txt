@@ -1,0 +1,7 @@
+cd ~/operator-clipper
+git pull origin main
+.venv/bin/python -m pip install --quiet -r requirements.txt
+CLIPPER_SECRETS=file .venv/bin/python -m clipper doctor
+systemctl restart operator-clipper
+sleep 2
+systemctl status operator-clipper --no-pager

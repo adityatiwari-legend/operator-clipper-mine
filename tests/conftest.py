@@ -28,14 +28,18 @@ def _isolated(monkeypatch, tmp_path):
     from clipper import trends as _trends
     monkeypatch.setattr(_trends, "FEED_RETRY_PAUSE_S", 0.0)   # never sleep between feed retries in tests
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("VULTR_INFERENCE_API_KEY", raising=False)
+    monkeypatch.delenv("VULTR_BASE_URL", raising=False)
     secrets.configure(directory=tmp_path / "data" / "secrets")      # never a previous test's folder
     secrets.forget_all_known()
     from clipper import ai
+    ai.clear_vultr_cache()
 
     def no_real_cli(*a, **k):
         raise AssertionError("a test tried to run the real Claude Code CLI (that would be a real, paid call)")
     monkeypatch.setattr(ai, "_run_cli", no_real_cli)
     yield
+    ai.clear_vultr_cache()
     secrets.forget_all_known()
 
 

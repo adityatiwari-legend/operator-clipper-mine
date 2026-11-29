@@ -296,6 +296,8 @@ class Handler(BaseHTTPRequestHandler):
                 return review_accounts.get_accounts(self)
             if path == "/api/ai":
                 return review_accounts.get_ai(self)
+            if path == "/api/ai/vultr/models":
+                return review_accounts.get_vultr_models(self)
             if path == "/api/setup":
                 return review_accounts.get_setup(self)
             if path == "/api/diagnostics":

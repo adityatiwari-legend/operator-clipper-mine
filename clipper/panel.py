@@ -287,20 +287,27 @@ HTML = r"""
  <div class="csave"><button data-save="sound">Save</button><span class="cmsg" id="m-sound"></span></div>
 </div></section>
 
-<section class="csec" id="s-ai" data-sec="ai" aria-labelledby="h-ai"><header class="cs-h"><h2 id="h-ai">AI</h2><p class="cs-d">Clip picking and the playbook</p></header><div class="cbody">
- <div class="sub" id="ai-conn"><h3>Connect the AI</h3>
-  <div class="help" id="ai-state">Checking...</div>
-  <div class="fld"><span class="lab" id="ai-be-l">How the clipper talks to Claude</span>
-   <div class="seg" role="radiogroup" aria-labelledby="ai-be-l" id="ai-backend"><button type="button" role="radio" data-v="auto">Auto</button><button type="button" role="radio" data-v="cli">Claude Code</button><button type="button" role="radio" data-v="api">API key</button></div>
-   <div class="help">Auto uses your Anthropic API key when one is saved, otherwise the Claude Code login on this computer.</div></div>
-  <div class="fld"><label for="ai-key">Anthropic API key</label>
-   <form id="ai-kform" class="csave" autocomplete="off"><input type="password" id="ai-key" class="cp-in" style="flex:1;min-width:220px" placeholder="Paste key (sk-ant-...)" autocomplete="new-password" autocapitalize="off" spellcheck="false" data-lpignore="true"><button type="submit" class="cbtn" id="ai-kbtn">Save</button><button type="button" class="cbtn dng" id="ai-krm" hidden>Remove</button></form>
-   <div class="cmsg" id="ai-kmsg"></div>
-   <div class="help">Write-only: the key goes into your Keychain (or the restricted secrets folder) and is never shown again. Get one at console.anthropic.com.</div></div>
-  <div class="fld"><label for="ai-model">Model for the API key</label><select id="ai-model"><option value="claude-opus-5-5">Opus 5.5 (recommended)</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select></div>
-  <div class="csave"><button data-save="aiconn">Save</button><button type="button" class="cbtn sec" id="ai-test">Test AI</button><span class="cmsg" id="m-aiconn"></span><span class="cmsg" id="ai-tmsg"></span></div>
-  <div class="help">API calls are billed by Anthropic to your key. Test AI makes one tiny call with whatever is selected above.</div>
- </div>
+ <section class="csec" id="s-ai" data-sec="ai" aria-labelledby="h-ai"><header class="cs-h"><h2 id="h-ai">AI</h2><p class="cs-d">Clip picking and the playbook</p></header><div class="cbody">
+  <div class="sub" id="ai-conn"><h3>Connect the AI</h3>
+   <div class="help" id="ai-state">Checking...</div>
+   <div class="fld"><span class="lab" id="ai-be-l">How the clipper talks to the AI</span>
+    <div class="seg" role="radiogroup" aria-labelledby="ai-be-l" id="ai-backend"><button type="button" role="radio" data-v="auto">Auto</button><button type="button" role="radio" data-v="cli">Claude Code</button><button type="button" role="radio" data-v="api">API key</button><button type="button" role="radio" data-v="vultr">Vultr</button></div>
+    <div class="help">Auto uses your Anthropic API key when saved, otherwise your Vultr key, otherwise the Claude Code login on this computer.</div></div>
+   <div class="fld"><label for="ai-key">Anthropic API key</label>
+    <form id="ai-kform" class="csave" autocomplete="off"><input type="password" id="ai-key" class="cp-in" style="flex:1;min-width:220px" placeholder="Paste key (sk-ant-...)" autocomplete="new-password" autocapitalize="off" spellcheck="false" data-lpignore="true"><button type="submit" class="cbtn" id="ai-kbtn">Save</button><button type="button" class="cbtn dng" id="ai-krm" hidden>Remove</button></form>
+    <div class="cmsg" id="ai-kmsg"></div>
+    <div class="help">Write-only: the key goes into your Keychain (or the restricted secrets folder) and is never shown again. Get one at console.anthropic.com.</div></div>
+   <div class="fld"><label for="ai-model">Model for the API key</label><select id="ai-model"><option value="claude-opus-5-5">Opus 5.5 (recommended)</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select></div>
+   <div class="fld"><label for="vultr-key">Vultr Serverless Inference API key</label>
+    <form id="vultr-kform" class="csave" autocomplete="off"><input type="password" id="vultr-key" class="cp-in" style="flex:1;min-width:220px" placeholder="Paste Vultr API key" autocomplete="new-password" autocapitalize="off" spellcheck="false" data-lpignore="true"><button type="submit" class="cbtn" id="vultr-kbtn">Save &amp; fetch models</button><button type="button" class="cbtn dng" id="vultr-krm" hidden>Remove</button></form>
+    <div class="cmsg" id="vultr-kmsg"></div>
+    <div class="help">Write-only: verified against api.vultrinference.com, stored securely, and automatically fetches all models available on your Vultr key.</div></div>
+   <div class="fld"><label for="vultr-model">Model for Vultr</label>
+    <div class="inl"><select id="vultr-model" style="flex:1;min-width:220px"><option value="">Paste a Vultr key above to fetch models</option></select><button type="button" class="cbtn sec" id="vultr-refresh" hidden>Refresh models</button></div>
+    <div class="cmsg" id="vultr-mmsg"></div></div>
+   <div class="csave"><button data-save="aiconn">Save</button><button type="button" class="cbtn sec" id="ai-test">Test AI</button><span class="cmsg" id="m-aiconn"></span><span class="cmsg" id="ai-tmsg"></span></div>
+   <div class="help">API calls are billed by Anthropic to your key (or Vultr when using Vultr Inference). Test AI makes one tiny call with whatever is selected above.</div>
+  </div>
  <div class="sub"><h3>Picking clips</h3><div class="cgrid">
   <div class="fld"><span class="lab">Launch mode</span><label class="chk"><input type="checkbox" id="i-launch"> First looks of a new game count as postable</label></div>
   <div class="fld"><label>Minimum score (below this a clip is stored as rejected)</label><input type="number" id="i-min" min="0" max="10" step="0.5"></div>
@@ -425,9 +432,10 @@ function fillSettings(){
  $("#l-caps").value=s.captions.mode;$("#l-prem").checked=!!s.clip.premise;$("#l-wm").value=s.clip.watermark||"";$("#l-min").value=s.clip.min_seconds;$("#l-max").value=s.clip.max_seconds;
  $("#a-on").checked=!!s.audio.enabled;$("#a-ln").checked=!!s.audio.loudnorm;$("#a-exp").value=Math.round((s.audio.experiment_share||0)*100);$("#a-db").value=s.audio.music_db;
  $("#i-launch").checked=!!s.ai.launch_mode;$("#i-min").value=s.ai.min_score;
- aiBackend=["auto","cli","api"].includes(s.ai.backend)?s.ai.backend:"auto";setSeg("#ai-backend",aiBackend);
+ aiBackend=["auto","cli","api","vultr"].includes(s.ai.backend)?s.ai.backend:"auto";setSeg("#ai-backend",aiBackend);
  {const m=$("#ai-model"),want=s.ai.api_model||"claude-opus-5-5";if(![...m.options].some(o=>o.value===want)){const o=document.createElement("option");o.value=want;o.textContent=want;m.append(o)}m.value=want}
- mark("#ai-model","ai.api_model");
+ {const vm=$("#vultr-model"),vwant=s.ai.vultr_model||"";if(vwant&&![...vm.options].some(o=>o.value===vwant)){const o=document.createElement("option");o.value=vwant;o.textContent=vwant;vm.append(o)}if(vwant)vm.value=vwant}
+ mark("#ai-model","ai.api_model");mark("#vultr-model","ai.vultr_model");
  if(s.niche){const nd=$("#n-def");if([...nd.options].some(o=>o.value===s.niche.default))nd.value=s.niche.default}
  mark("#n-def","niche.default");
  const m=S.music||{};$("#a-music").textContent=["emotional","hype","chill"].map(k=>k+": "+(m[k]||0)).join("   ")+((m.emotional||0)+(m.hype||0)+(m.chill||0)===0?"   (no tracks: no music is added)":"");
@@ -473,7 +481,7 @@ const payloads={
  look:()=>({clip:{layouts:{stack:Number(val("#l-stack")),headline:Number(val("#l-headline")),meme:Number(val("#l-meme"))},premise:$("#l-prem").checked,watermark:val("#l-wm"),min_seconds:num("#l-min"),max_seconds:num("#l-max")},captions:{mode:val("#l-caps")}}),
  sound:()=>({audio:{enabled:$("#a-on").checked,loudnorm:$("#a-ln").checked,experiment_share:Number(val("#a-exp"))/100,music_db:Number(val("#a-db"))}}),
  ai:()=>({ai:{launch_mode:$("#i-launch").checked,min_score:num("#i-min")}}),
- aiconn:()=>({ai:{backend:aiBackend,api_model:val("#ai-model")}}),
+ aiconn:()=>({ai:{backend:aiBackend,api_model:val("#ai-model"),vultr_model:val("#vultr-model")}}),
  niche:()=>({niche:{default:val("#n-def")}}),
  watermark:()=>({watermark:{enabled:$("#wm-on").checked,text:val("#wm-text").trim(),youtube_text:val("#wm-yt").trim(),instagram_text:val("#wm-ig").trim(),style:wmStyle,opacity:Math.round(Number(val("#wm-op"))*100)/100,size:wmSize}})};
 document.querySelectorAll("#cp button[data-save]").forEach(b=>b.onclick=async()=>{
@@ -482,15 +490,36 @@ document.querySelectorAll("#cp button[data-save]").forEach(b=>b.onclick=async()=
  catch(e){msg("#m-"+k,e.message,"bad")}finally{b.disabled=false}});
 
 // ---------- AI connection (write-only key, backend, model, test)
-async function loadAi(){const d=await j("/api/ai");AI=d;renderAi()}
+let vultrModelsLoaded=false;
+function fillVultrModels(models,selected){
+ const sel=$("#vultr-model"),prev=selected||sel.value;
+ sel.replaceChildren();
+ if(!models||!models.length){sel.append(el("option",{value:prev||"",text:prev||"Paste a Vultr key above to fetch models"}));return}
+ for(const m of models){const label=m.id+(m.vision?" (vision)":"");sel.append(el("option",{value:m.id,text:label}))}
+ if(prev&&[...sel.options].some(o=>o.value===prev))sel.value=prev;
+ vultrModelsLoaded=true}
+async function fetchVultrModels(refresh){
+ msg("#vultr-mmsg","Fetching models from Vultr...");
+ try{const r=await j("/api/ai/vultr/models"+(refresh?"?refresh=1":""));
+  fillVultrModels(r.models||[],r.selected||"");
+  msg("#vultr-mmsg","Loaded "+(r.models||[]).length+" model(s) from Vultr.","ok");
+  return r}
+ catch(err){msg("#vultr-mmsg",err.message,"bad");return null}}
+async function loadAi(){const d=await j("/api/ai");AI=d;renderAi();
+ if(d.vultr_configured&&!vultrModelsLoaded)fetchVultrModels(false).catch(()=>{})}
 function renderAi(){const d=AI;if(!d)return;
- const where=d.backend==="api"?"Anthropic API ("+d.api_model+")":d.backend==="cli"?"Claude Code on this computer":"nothing yet";
+ const where=d.backend==="api"?"Anthropic API ("+d.api_model+")":d.backend==="vultr"?"Vultr Inference ("+(d.vultr_model||"auto")+")":d.backend==="cli"?"Claude Code on this computer":"nothing yet";
  let t="Using: "+where+". ";
- t+=d.key_stored?"An API key is saved.":d.key_from_env?"A key is set in the ANTHROPIC_API_KEY environment variable (read only).":"No API key saved.";
- if(d.backend_setting!=="api")t+=d.cli_found?" Claude Code was found.":" Claude Code was not found.";
- if(!d.ready)t+=" Not ready: "+(d.backend==="none"?"add an API key below, or install Claude Code and sign in with `claude`.":d.backend==="api"?"paste an API key below.":"install Claude Code and sign in with `claude`, or switch to API key.");
+ const bits=[];
+ if(d.key_stored)bits.push("Anthropic key saved.");else if(d.key_from_env)bits.push("Anthropic key set in ANTHROPIC_API_KEY.");
+ if(d.vultr_key_stored)bits.push("Vultr key saved.");else if(d.vultr_key_from_env)bits.push("Vultr key set in VULTR_INFERENCE_API_KEY.");
+ t+=bits.length?bits.join(" "):"No API key saved.";
+ if(d.backend_setting!=="api"&&d.backend_setting!=="vultr")t+=d.cli_found?" Claude Code was found.":" Claude Code was not found.";
+ if(!d.ready)t+=" Not ready: "+(d.backend==="none"?"add an Anthropic or Vultr API key below, or install Claude Code and sign in with `claude`.":d.backend==="api"?"paste an Anthropic API key below.":d.backend==="vultr"?"paste a Vultr API key below.":"install Claude Code and sign in with `claude`, or switch to API key / Vultr.");
  $("#ai-state").textContent=t;
- $("#ai-krm").hidden=!d.key_stored;$("#ai-key").placeholder=d.key_stored?"Paste a new key to replace it":"Paste key (sk-ant-...)"}
+ $("#ai-krm").hidden=!d.key_stored;$("#ai-key").placeholder=d.key_stored?"Paste a new key to replace it":"Paste key (sk-ant-...)";
+ $("#vultr-krm").hidden=!d.vultr_key_stored;$("#vultr-key").placeholder=d.vultr_key_stored?"Paste a new Vultr key to replace it":"Paste Vultr API key";
+ $("#vultr-refresh").hidden=!d.vultr_configured}
 $("#ai-backend").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;aiBackend=b.dataset.v;setSeg("#ai-backend",aiBackend)});
 $("#ai-backend").addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;const bs=[...$("#ai-backend").querySelectorAll("button")],i=bs.indexOf(document.activeElement);if(i<0)return;e.preventDefault();
  const n=bs[(i+(e.key==="ArrowLeft"||e.key==="ArrowUp"?-1:1)+bs.length)%bs.length];aiBackend=n.dataset.v;setSeg("#ai-backend",aiBackend);n.focus()});
@@ -499,8 +528,24 @@ $("#ai-kform").onsubmit=async e=>{e.preventDefault();const b=$("#ai-kbtn"),v=val
  try{await post("/api/keys/anthropic",{value:v});$("#ai-key").value="";msg("#ai-kmsg","Saved. The key is stored and will not be shown again.","ok");await loadAi()}catch(err){msg("#ai-kmsg",err.message,"bad")}finally{b.disabled=false}};
 $("#ai-krm").onclick=async()=>{if(!confirm("Remove the stored Anthropic API key?"))return;
  try{await post("/api/keys/anthropic/remove",{});msg("#ai-kmsg","Removed.","ok");await loadAi()}catch(err){msg("#ai-kmsg",err.message,"bad")}};
-$("#ai-test").onclick=async()=>{const b=$("#ai-test");b.disabled=true;msg("#ai-tmsg","Saving your choices and asking Claude (about 10 seconds)...");
- try{await post("/api/settings",payloads.aiconn());await loadSettings();await loadAi();const r=await post("/api/ai/test",{});msg("#ai-tmsg","It works: "+(r.backend==="api"?"Anthropic API, "+r.model:"Claude Code, "+r.model),"ok")}
+$("#vultr-kform").onsubmit=async e=>{e.preventDefault();const b=$("#vultr-kbtn"),v=val("#vultr-key").trim();if(!v){msg("#vultr-kmsg","Paste the Vultr API key first.","bad");return}
+ b.disabled=true;msg("#vultr-kmsg","Checking key & fetching models from Vultr...");
+ try{const r=await post("/api/keys/vultr",{value:v});$("#vultr-key").value="";
+  fillVultrModels(r.models||[],r.model||"");
+  aiBackend="vultr";setSeg("#ai-backend","vultr");
+  await post("/api/settings",{ai:{backend:"vultr",vultr_model:r.model||val("#vultr-model")}});
+  msg("#vultr-kmsg","Saved. Found "+(r.models||[]).length+" model(s) on Vultr.","ok");
+  msg("#vultr-mmsg","Selected: "+(r.model||val("#vultr-model")),"ok");
+  await loadSettings();await loadAi()}
+ catch(err){msg("#vultr-kmsg",err.message,"bad")}finally{b.disabled=false}};
+$("#vultr-krm").onclick=async()=>{if(!confirm("Remove the stored Vultr Inference API key?"))return;
+ try{await post("/api/keys/vultr/remove",{});vultrModelsLoaded=false;fillVultrModels([],"");msg("#vultr-kmsg","Removed.","ok");msg("#vultr-mmsg","");await loadAi()}catch(err){msg("#vultr-kmsg",err.message,"bad")}};
+$("#vultr-refresh").onclick=async()=>{const b=$("#vultr-refresh");b.disabled=true;try{await fetchVultrModels(true)}finally{b.disabled=false}};
+$("#vultr-model").addEventListener("change",async()=>{const v=val("#vultr-model");if(!v)return;
+ try{await post("/api/settings",{ai:{vultr_model:v}});msg("#vultr-mmsg","Saved model: "+v,"ok");await loadSettings();await loadAi()}
+ catch(err){msg("#vultr-mmsg",err.message,"bad")}});
+$("#ai-test").onclick=async()=>{const b=$("#ai-test");b.disabled=true;msg("#ai-tmsg","Saving your choices and testing AI (about 10 seconds)...");
+ try{await post("/api/settings",payloads.aiconn());await loadSettings();await loadAi();const r=await post("/api/ai/test",{});const label=r.backend==="api"?"Anthropic API":r.backend==="vultr"?"Vultr Inference":"Claude Code";msg("#ai-tmsg","It works: "+label+", "+r.model,"ok")}
  catch(err){msg("#ai-tmsg",err.message,"bad")}finally{b.disabled=false}};
 
 // ---------- streams

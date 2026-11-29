@@ -73,3 +73,53 @@ def test_settings_route_saves_backend_and_model(api):
     d = json.loads(api.get("/api/settings")[1])
     assert d["settings"]["ai"]["backend"] == "api" and d["settings"]["ai"]["api_model"] == "claude-sonnet-5-5"
     assert api.post("/api/settings", {"ai": {"backend": "gpt"}})[0] == 400
+
+
+def test_vultr_key_fetches_models_and_never_echoes_key(api, cfg, monkeypatch):
+    vkey = "vultr_secret_token_" + "XyZ987654321" * 2
+    monkeypatch.setattr(ai, "fetch_vultr_models", lambda key=None, timeout=15.0, refresh=False: [
+        {"id": "deepseek-r1", "vision": False, "features": []},
+        {"id": "qwen2.5-vl-72b-instruct", "vision": True, "features": ["vision"]},
+    ])
+
+    st, body = api.get("/api/ai/vultr/models")
+    assert st == 400
+
+    st, body = api.post("/api/keys/vultr", {"value": "short"})
+    assert st == 400 and "short" not in body
+
+    st, body = api.post("/api/keys/vultr", {"value": vkey})
+    assert st == 200 and vkey not in body
+    d = json.loads(body)
+    assert d["ok"] is True and d["name"] == "vultr" and d["set"] is True
+    assert d["model"] == "qwen2.5-vl-72b-instruct"
+    assert [m["id"] for m in d["models"]] == ["deepseek-r1", "qwen2.5-vl-72b-instruct"]
+    assert secrets.get(ai.VULTR_SECRET) == vkey
+
+    st, body = api.get("/api/ai")
+    ai_st = json.loads(body)
+    assert st == 200 and vkey not in body
+    assert ai_st["vultr_configured"] is True and ai_st["backend"] == "vultr" and ai_st["vultr_model"] == "qwen2.5-vl-72b-instruct"
+
+    st, body = api.get("/api/ai/vultr/models?refresh=1")
+    assert st == 200 and vkey not in body
+    assert json.loads(body)["selected"] == "qwen2.5-vl-72b-instruct"
+
+    st, body = api.get("/api/accounts")
+    assert vkey not in body and json.loads(body)["keys"]["vultr"] is True
+
+    st, body = api.post("/api/keys/vultr/remove", {})
+    assert st == 200 and vkey not in body and json.loads(body)["set"] is False
+    assert secrets.get(ai.VULTR_SECRET) is None
+
+
+def test_vultr_bad_key_rejected_without_saving(api, cfg, monkeypatch):
+    vkey = "vultr_bad_token_" + "AbC123456789" * 2
+
+    def fail_models(key=None, timeout=15.0, refresh=False):
+        raise RuntimeError(f"Vultr rejected {vkey}")
+
+    monkeypatch.setattr(ai, "fetch_vultr_models", fail_models)
+    st, body = api.post("/api/keys/vultr", {"value": vkey})
+    assert st == 400 and vkey not in body
+    assert secrets.get(ai.VULTR_SECRET) is None

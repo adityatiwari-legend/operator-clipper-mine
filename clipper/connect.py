@@ -275,21 +275,47 @@ def _set_remote(cfg, account_id: str, ch: dict):
 
 # ---------------------------------------------------------------- API keys
 KEY_SHAPES = {"youtube_api": re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
-              "anthropic": re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,400}")}
-KEY_SECRETS = {"youtube_api": "key:youtube_api", "anthropic": "anthropic:api_key"}   # route name -> secret store name
+              "anthropic": re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,400}"),
+              "vultr": re.compile(r"[\x21-\x7e]{16,512}")}
+KEY_SECRETS = {"youtube_api": "key:youtube_api",
+               "anthropic": "anthropic:api_key",
+               "vultr": "vultr:api_key"}   # route name -> secret store name
 KEY_HINTS = {"youtube_api": "that does not look like a YouTube Data API key (it starts with AIza and is 39 characters)",
-             "anthropic": "that does not look like an Anthropic API key (it starts with sk-ant-)"}
+             "anthropic": "that does not look like an Anthropic API key (it starts with sk-ant-)",
+             "vultr": "that does not look like a Vultr Inference API key (16 to 512 characters, no spaces)"}
 
 
-def set_key(cfg, name: str, value) -> None:
+def set_key(cfg, name: str, value) -> dict | None:
     if name not in KEY_SHAPES:
         raise ConnectError("unknown key")
     if not isinstance(value, str) or not KEY_SHAPES[name].fullmatch(value.strip()):
         raise ConnectError(KEY_HINTS[name])
-    secrets.set(KEY_SECRETS[name], value.strip())
+    val = value.strip()
+    if name == "vultr":
+        from . import ai
+        from . import config as C
+        try:
+            models = ai.fetch_vultr_models(val, refresh=True)
+        except Exception as e:  # noqa: BLE001
+            raise ConnectError(secrets.scrub(secrets.mask(e, val))[:300]) from None
+        secrets.set(KEY_SECRETS[name], val)
+        cur = ai.vultr_model(cfg)
+        ids = [m["id"] for m in models]
+        chosen = cur if cur in ids else ai.pick_default_vultr_model(models)
+        if chosen:
+            try:
+                C.update_settings({"ai": {"vultr_model": chosen}}, cfg.path)
+            except ValueError:
+                pass
+        return {"models": models, "model": chosen}
+    secrets.set(KEY_SECRETS[name], val)
+    return None
 
 
 def remove_key(cfg, name: str) -> None:
     if name not in KEY_SHAPES:
         raise ConnectError("unknown key")
     secrets.delete(KEY_SECRETS[name])
+    if name == "vultr":
+        from . import ai
+        ai.clear_vultr_cache()

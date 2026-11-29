@@ -217,10 +217,130 @@ def test_api_backend_without_a_key_says_so(cfg):
 
 def test_settings_schema_accepts_the_new_keys():
     from clipper import config as C
-    assert C.SETTINGS_SCHEMA["ai.backend"]["values"] == ("auto", "cli", "api")
+    assert C.SETTINGS_SCHEMA["ai.backend"]["values"] == ("auto", "cli", "api", "vultr")
     assert C.SETTINGS_SCHEMA["ai.api_model"] == {"t": "str", "maxlen": 60}
+    assert C.SETTINGS_SCHEMA["ai.vultr_model"] == {"t": "str", "maxlen": 120}
     with pytest.raises(ValueError):
         C._check_value("ai.backend", C.SETTINGS_SCHEMA["ai.backend"], "gpt")
+
+
+# ------------------------------------------------------------------------------------ Vultr Serverless Inference
+VULTR_KEY = "vultr_test_key_" + "A1b2C3d4E5f6G7h8" * 2
+
+
+class _FakeHttpResp:
+    def __init__(self, obj):
+        self.raw = __import__("json").dumps(obj).encode("utf-8")
+
+    def read(self):
+        return self.raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_vultr_model_discovery_parses_both_shapes(cfg, monkeypatch):
+    import json
+    import urllib.request
+    calls = []
+
+    def fake_urlopen(req, timeout=0):
+        calls.append((req.get_method(), req.full_url, req.get_header("Authorization")))
+        return _FakeHttpResp({
+            "chat": [
+                {"id": "deepseek-r1", "features": ["tools"]},
+                {"id": "qwen2.5-vl-72b-instruct", "features": ["vision"]},
+            ],
+            "audio": [{"id": "kokoro-tts"}],
+            "image": [{"id": "z-image-turbo"}],
+        })
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    models = ai.fetch_vultr_models(VULTR_KEY, refresh=True)
+    assert [m["id"] for m in models] == ["deepseek-r1", "qwen2.5-vl-72b-instruct"]
+    assert models[0]["vision"] is False and models[1]["vision"] is True
+    assert ai.pick_default_vultr_model(models) == "qwen2.5-vl-72b-instruct"
+    assert calls[0] == ("GET", "https://api.vultrinference.com/v1/models", f"Bearer {VULTR_KEY}")
+
+    # Cached on repeat call
+    ai.fetch_vultr_models(VULTR_KEY)
+    assert len(calls) == 1
+
+    # OpenAI {"data": [...]} shape filters non-chat embeddings/tts
+    ai.clear_vultr_cache()
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: _FakeHttpResp({
+        "object": "list",
+        "data": [
+            {"id": "bge-m3", "object": "embedding"},
+            {"id": "kokoro-tts", "object": "model"},
+            {"id": "deepseek-v4.1-flash-1017", "object": "model"},
+        ],
+    }))
+    models2 = ai.fetch_vultr_models(VULTR_KEY, refresh=True)
+    assert [m["id"] for m in models2] == ["deepseek-v4.1-flash-1017"]
+
+
+def test_vultr_chat_and_text_only_fallback(cfg, tmp_path, monkeypatch):
+    import io
+    import json
+    import urllib.error
+    import urllib.request
+
+    secrets.set(ai.VULTR_SECRET, VULTR_KEY)
+    cfg.ai.backend = "vultr"
+    cfg.ai.vultr_model = "deepseek-r1"
+
+    img = tmp_path / "sheet.jpg"
+    img.write_bytes(b"\xff\xd8\xff\xe0fakejpeg")
+    reqs = []
+
+    def fake_urlopen(req, timeout=0):
+        body = json.loads(req.data.decode("utf-8"))
+        reqs.append(body)
+        if isinstance(body["messages"][0]["content"], list):
+            raise urllib.error.HTTPError(
+                req.full_url, 400, "Bad Request", {},
+                io.BytesIO(b'{"error": {"message": "image_url not supported by this model"}}'),
+            )
+        return _FakeHttpResp({
+            "choices": [{"message": {"content": '<think>deciding</think>\n{"title": "Vultr clip", "score": 8}'}}],
+        })
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    out = ai.run_claude(cfg, "judge this", image=img)
+    assert out == {"title": "Vultr clip", "score": 8}
+    assert len(reqs) == 2
+    assert reqs[0]["messages"][0]["content"][0]["type"] == "image_url"
+    assert isinstance(reqs[1]["messages"][0]["content"], str)
+
+
+def test_vultr_auto_backend_and_scrubbed_errors(cfg, monkeypatch):
+    import io
+    import urllib.error
+    import urllib.request
+
+    monkeypatch.setenv("VULTR_INFERENCE_API_KEY", VULTR_KEY)
+    cfg.ai.backend = "auto"
+    assert ai.active_backend(cfg) == "vultr"
+    st = ai.status(cfg)
+    assert st["vultr_configured"] and st["vultr_key_from_env"] and not st["vultr_key_stored"] and st["ready"]
+    assert VULTR_KEY not in str(st)
+
+    def fail_auth(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO(f"bad key {VULTR_KEY}".encode()))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fail_auth)
+    with pytest.raises(RuntimeError) as e:
+        ai.fetch_vultr_models(VULTR_KEY, refresh=True)
+    assert VULTR_KEY not in str(e.value) and "Vultr rejected" in str(e.value)
+
+    monkeypatch.delenv("VULTR_INFERENCE_API_KEY")
+    cfg.ai.backend = "vultr"
+    with pytest.raises(RuntimeError, match="No Vultr API key"):
+        ai.run_claude(cfg, "x")
 
 
 # ------------------------------------------------------------------------------------ the CLI path still works

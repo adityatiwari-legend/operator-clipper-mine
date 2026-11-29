@@ -50,8 +50,9 @@ DEFAULTS: dict = {
                  "font": "",                 # "" = the bundled heavy font (assets/fonts); or a path to any .ttf / .otf
                  "font_size": 92, "mode": "reactions"},
     "ai": {"enabled": True, "cli": "~/.local/bin/claude", "model": "sonnet",
-           "backend": "auto",            # auto = API key if one is stored (or ANTHROPIC_API_KEY is set), else the Claude Code CLI
+           "backend": "auto",            # auto = Anthropic API key -> Vultr API key -> Claude Code CLI
            "api_model": "claude-opus-5-5",
+           "vultr_model": "",
            "timeout_seconds": 120, "min_score": 4, "playbook_file": "playbook.md",
            "launch_mode": True,          # new game: first looks (places, cars, apps, mechanics) count as postable
            "frames": True,               # send a frame contact sheet so Claude can SEE the moment
@@ -334,8 +335,9 @@ SETTINGS_SCHEMA: dict[str, dict] = {
     "audio.loudnorm": {"t": "bool"},
     "audio.experiment_share": {"t": "num", "min": 0, "max": 0.5},
     "audio.music_db": {"t": "num", "min": -40, "max": 0},
-    "ai.backend": {"t": "enum", "values": ("auto", "cli", "api")},
+    "ai.backend": {"t": "enum", "values": ("auto", "cli", "api", "vultr")},
     "ai.api_model": {"t": "str", "maxlen": 60},
+    "ai.vultr_model": {"t": "str", "maxlen": 120},
     "ai.launch_mode": {"t": "bool"},
     "ai.min_score": {"t": "num", "min": 0, "max": 10},
     "trends.enabled": {"t": "bool"},
